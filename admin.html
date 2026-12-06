@@ -150,7 +150,7 @@ async function saveFees(){if(busy)return;var f={},er=document.getElementById("fe
  await loadData();draw();alert("تم الحفظ")}
 
 function uname(id){for(var i=0;i<profiles.length;i++)if(profiles[i].id===id)return profiles[i].full_name||profiles[i].email;return "مستخدم"}
-function pname(id){for(var i=0;i<sprops.length;i++)if(sprops[i].id===id)return sprops[i].name;return "عقار "+id}
+function pname(id){if(id===0)return "عمولات عامة (سحب الرصيد)";for(var i=0;i<sprops.length;i++)if(sprops[i].id===id)return sprops[i].name;return "عقار "+id}
 function lastDec(uid,kind,ref){for(var i=0;i<decs.length;i++){var d=decs[i];if(d.user_id===uid&&d.kind===kind&&d.ref===ref)return d}return null}
 function collectOrders(){var out=[];states.forEach(function(s){var a=s.data&&s.data.a;if(!a)return;var tx=a.txs||[];(a.orders||[]).forEach(function(o){var t=null;for(var i=0;i<tx.length;i++)if(tx[i].id===o.tid)t=tx[i];
   var dc=lastDec(s.user_id,"order",o.id),st="pending";if(dc&&dc.data&&dc.data.act==="reject")st="rejected";else if(dc&&dc.data&&dc.data.act==="confirm")st="confirmed";else if(o.paid)st="confirmed";
@@ -298,7 +298,9 @@ async function reqAct(i,act){var x=REQ[i];if(!x||busy)return;var r=x.r;
  if(!ok2){alert("نُشر العقار لكن تعذّر إبلاغ المالك. أعد الضغط على «قبول» لإكمال الإبلاغ.");await loadData();draw();return}
  await loadData();draw()}
 function revHtml(){var ent=[];aledger.forEach(function(e){ent.push({type:e.type,prop:e.prop,amount:+e.amount,date:String(e.date).slice(0,10),src:"admin"})});
- var UT={broker:1,refund:1,market:1,exit:1};
+ var UT={broker:1,refund:1,market:1};
+ collectWd().forEach(function(x){if(x.st==="done"&&x.w.fee>0)ent.push({type:"wfee",prop:0,amount:+x.w.fee,date:String((x.dc&&x.dc.created_at)||x.w.date||"").slice(0,10),src:"admin"})});
+ collectEx().forEach(function(x){if(x.st==="approved"&&x.x.fee>0)ent.push({type:"exit",prop:x.x.prop,amount:+x.x.fee,date:String((x.dc&&x.dc.created_at)||x.x.doneDate||x.x.date||"").slice(0,10),src:"admin"})});
  states.forEach(function(s){var a=s.data&&s.data.a;if(!a)return;(a.ledger||[]).forEach(function(e){if(UT[e.type])ent.push({type:e.type,prop:e.prop,amount:+e.amount,date:String(e.date||"").slice(0,10),src:"user"})})});
  var total=0,mo=0,cm=new Date().toISOString().slice(0,7),byT={},byP={};
  ent.forEach(function(e){total+=e.amount;if(e.date.slice(0,7)===cm)mo+=e.amount;byT[e.type]=(byT[e.type]||0)+e.amount;byP[e.prop]=(byP[e.prop]||0)+e.amount});
