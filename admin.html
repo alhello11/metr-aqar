@@ -68,8 +68,8 @@ function draw(){var app=document.getElementById("app"),out=document.getElementBy
  if(!sess){out.style.display="none";app.innerHTML=loginHtml();return}
  out.style.display="";
  var np=profiles.filter(function(p){return p.status==="pending"}).length;
- var h='<div class="tabs"><button class="'+(tab==="acc"?"on":"")+'" onclick="setTab(\'acc\')">الحسابات'+(np?" ("+np+")":"")+'</button><button class="'+(tab==="ord"?"on":"")+'" onclick="setTab(\'ord\')">طلبات الشراء'+(nOrd()?" ("+nOrd()+")":"")+'</button><button class="'+(tab==="req"?"on":"")+'" onclick="setTab(\'req\')">طلبات النشر'+(nReq()?" ("+nReq()+")":"")+'</button><button class="'+(tab==="rev"?"on":"")+'" onclick="setTab(\'rev\')">الأرباح</button><button class="'+(tab==="props"?"on":"")+'" onclick="setTab(\'props\')">العقارات</button><button class="'+(tab==="fees"?"on":"")+'" onclick="setTab(\'fees\')">العمولات والدفع</button><button class="'+(tab==="act"?"on":"")+'" onclick="setTab(\'act\')">نشاط المستخدمين</button><button onclick="reload()">تحديث ↻</button></div>';
- h+=tab==="acc"?accHtml():tab==="ord"?ordHtml():tab==="req"?reqHtml():tab==="rev"?revHtml():tab==="props"?propsHtml():tab==="fees"?feesHtml():actHtml();app.innerHTML=h}
+ var h='<div class="tabs"><button class="'+(tab==="acc"?"on":"")+'" onclick="setTab(\'acc\')">الحسابات'+(np?" ("+np+")":"")+'</button><button class="'+(tab==="ord"?"on":"")+'" onclick="setTab(\'ord\')">طلبات الشراء'+(nOrd()?" ("+nOrd()+")":"")+'</button><button class="'+(tab==="req"?"on":"")+'" onclick="setTab(\'req\')">طلبات النشر'+(nReq()?" ("+nReq()+")":"")+'</button><button class="'+(tab==="wd"?"on":"")+'" onclick="setTab(\'wd\')">طلبات السحب'+(nWd()?" ("+nWd()+")":"")+'</button><button class="'+(tab==="rev"?"on":"")+'" onclick="setTab(\'rev\')">الأرباح</button><button class="'+(tab==="props"?"on":"")+'" onclick="setTab(\'props\')">العقارات</button><button class="'+(tab==="fees"?"on":"")+'" onclick="setTab(\'fees\')">العمولات والدفع</button><button class="'+(tab==="act"?"on":"")+'" onclick="setTab(\'act\')">نشاط المستخدمين</button><button onclick="reload()">تحديث ↻</button></div>';
+ h+=tab==="acc"?accHtml():tab==="ord"?ordHtml():tab==="req"?reqHtml():tab==="wd"?wdHtml():tab==="rev"?revHtml():tab==="props"?propsHtml():tab==="fees"?feesHtml():actHtml();app.innerHTML=h}
 function setTab(t){tab=t;editId=null;perr="";draw()}
 async function reload(){if(!(await fresh())){logout();return}await loadData();draw()}
 function accHtml(){var h='<div class="c"><div class="r"><b>طلبات الحسابات</b><span><select id="f" onchange="flt=this.value;draw()"><option value="pending"'+(flt==="pending"?" selected":"")+'>قيد المراجعة</option><option value="approved"'+(flt==="approved"?" selected":"")+'>المفعّلة</option><option value="rejected"'+(flt==="rejected"?" selected":"")+'>المرفوضة</option><option value="all"'+(flt==="all"?" selected":"")+'>الكل</option></select></span></div></div>';
@@ -173,6 +173,26 @@ async function ordAct(i,act){var x=ORD[i];if(!x||busy)return;var reason=(documen
  if(!ok){alert("تعذّر تنفيذ الإجراء.");return}await loadData();draw()}
 function collectReqs(){var out=[];states.forEach(function(s){var a=s.data&&s.data.a;if(!a)return;(a.requests||[]).forEach(function(r){if(!r.mine)return;var dc=lastDec(s.user_id,"request",r.id),st=r.status;if(dc&&dc.data&&dc.data.status)st=dc.data.status;out.push({uid:s.user_id,r:r,st:st,dc:dc})})});return out}
 function nReq(){return collectReqs().filter(function(x){return x.st==="pending"}).length}
+var WDL=[],wdF="pending";
+function collectWd(){var out=[];states.forEach(function(s){var a=s.data&&s.data.a;if(!a)return;(a.withdraws||[]).forEach(function(w){var dc=lastDec(s.user_id,"withdraw",w.id),st=w.status;if(dc&&dc.data){st=dc.data.act==="done"?"done":dc.data.act==="reject"?"rejected":st}out.push({uid:s.user_id,w:w,st:st,dc:dc})})});out.sort(function(a,b){return String(b.w.date).localeCompare(String(a.w.date))||b.w.id-a.w.id});return out}
+function nWd(){return collectWd().filter(function(x){return x.st==="pending"}).length}
+function wdHtml(){var all=collectWd(),l=all.filter(function(x){return wdF==="all"||x.st===wdF});WDL=l;
+ var tot=0;l.forEach(function(x){if(x.st==="pending")tot+=x.w.amt});
+ var h='<div class="c"><div class="r"><b>طلبات سحب الرصيد</b><select onchange="wdF=this.value;draw()"><option value="pending"'+(wdF==="pending"?" selected":"")+'>قيد التنفيذ</option><option value="done"'+(wdF==="done"?" selected":"")+'>المحوَّلة</option><option value="rejected"'+(wdF==="rejected"?" selected":"")+'>المرفوضة</option><option value="all"'+(wdF==="all"?" selected":"")+'>الكل</option></select></div>'+(wdF==="pending"&&l.length?'<div class="m" style="margin-top:4px">مجموع المطلوب تحويله: <b>'+fmt(tot)+'</b> د.ع</div>':'')+'</div>';
+ if(!l.length)h+='<div class="c m">لا توجد طلبات في هذه القائمة.</div>';
+ l.forEach(function(x,i){var w=x.w,stt={pending:["قيد التنفيذ","pe"],done:["تم التحويل","ok"],rejected:["مرفوض","rj"]}[x.st]||["","pe"];
+  h+='<div class="c"><div class="r"><b>'+fmt(w.amt)+' د.ع</b><span class="bdg '+stt[1]+'">'+stt[0]+'</span></div><div class="m">الحساب: <b>'+esc(uname(x.uid))+'</b> · '+esc(w.date)+'</div><div class="m">وسيلة الاستلام: <b>'+esc(w.method)+'</b> · المستلم: <b dir="ltr">'+esc(w.acct)+'</b></div>';
+  if(x.st==="done"&&x.dc&&x.dc.data&&x.dc.data.ref)h+='<div class="m">مرجع التحويل: '+esc(x.dc.data.ref)+'</div>';
+  if(x.st==="rejected"&&x.dc&&x.dc.data&&x.dc.data.reason)h+='<div class="m">سبب الرفض: '+esc(x.dc.data.reason)+'</div>';
+  if(x.st==="pending")h+='<div class="r" style="margin-top:8px"><input id="wr'+i+'" placeholder="مرجع التحويل أو سبب الرفض" style="flex:1;min-width:160px"><button class="p" onclick="wdAct('+i+',\'done\')">تم التحويل</button><button class="d" onclick="wdAct('+i+',\'reject\')">رفض وإعادة المبلغ</button></div>';
+  h+='</div>'});return h}
+async function wdAct(i,act){var x=WDL[i];if(!x||busy)return;if(lastDec(x.uid,"withdraw",x.w.id)){alert("سبق اتخاذ قرار على هذا الطلب.");return}
+ var t=((document.getElementById("wr"+i)||{}).value||"").trim();
+ if(act==="reject"&&!t){alert("اكتب سبب الرفض.");return}
+ if(act==="done"&&!confirm("تأكيد: حوّلت "+fmt(x.w.amt)+" د.ع فعلاً؟"))return;
+ if(!(await fresh())){logout();return}busy=true;
+ var ok=await addDec(x.uid,"withdraw",x.w.id,act==="done"?{act:"done",ref:t}:{act:"reject",reason:t});busy=false;
+ if(!ok){alert("تعذّر تنفيذ الإجراء.");return}await loadData();draw()}
 function imgOk(u){return typeof u==="string"&&u.indexOf("data:image/")===0}
 function reqHtml(){var all=collectReqs(),l=all.filter(function(x){return reqF==="all"||x.st===reqF});REQ=l;
  var h='<div class="c"><div class="r"><b>طلبات نشر العقارات</b><select onchange="reqF=this.value;draw()"><option value="pending"'+(reqF==="pending"?" selected":"")+'>قيد المراجعة</option><option value="approved"'+(reqF==="approved"?" selected":"")+'>المقبولة</option><option value="rejected"'+(reqF==="rejected"?" selected":"")+'>المرفوضة</option><option value="all"'+(reqF==="all"?" selected":"")+'>الكل</option></select></div></div>';

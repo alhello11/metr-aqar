@@ -95,7 +95,7 @@ const SAMPLE_DEED="data:image/svg+xml;utf8,"+encodeURIComponent('<svg xmlns="htt
 const INFO={1:[20,"r"],2:[12,"a"],3:[15,"r"],4:[30,"a"],5:[25,"l"],6:[12,"a"],7:[16,"r"]};
 const TY={r:["عقار سكني","ok"],a:["شقة","ok"],c:["عقار تجاري","pe"],l:["عرصة","ln"]};
 props.forEach(p=>{const REG=p.id===4||p.id===6||p.id===7;p.co=p.id===1||p.id===2||REG;p.photos=[];p.vhist=VH[p.id];p.collected=REG;p.street=INFO[p.id][0];p.type=INFO[p.id][1];p.regNo=p.id===4?"ب/5521/2026":p.id===6?"ب/6240/2026":p.id===7?"ب/6311/2026":"";p.regDate=p.id===4?"2026-09-14":p.id===6?"2026-10-05":p.id===7?"2026-10-20":"";p.deed=REG?SAMPLE_DEED:"";p.escrow=(p.status==="open"||p.status==="full")?Math.round(p.sold*p.price/p.shares):0;p.payout=p.id===4?{gross:200000000,comm:4000000,tf:1000000,net:195000000,status:"paid",date:"2026-09-20",method:"تحويل بنكي",ref:"مرجع-1042"}:p.id===6?{gross:150000000,comm:3000000,tf:750000,net:146250000,status:"paid",date:"2026-10-12",method:"تحويل بنكي",ref:"مرجع-1077"}:p.id===7?{gross:360000000,comm:7200000,tf:1800000,net:351000000,status:"paid",date:"2026-10-27",method:"تحويل بنكي",ref:"مرجع-1090"}:null});
-let wallet=108000,salesBal=0,nextLg=1;const ledger=[];
+let wallet=108000,salesBal=0,nextLg=1,nextW=1;const ledger=[],withdraws=[];
 const RT={refund:"دلالية مستردة",broker:"دلالية المشتري",sale:"عمولة بيع العقار",transfer:"رسوم نقل الملكية",rent:"عمولة إدارة الإيجار",market:"عمولة السوق",exit:"رسوم إخراج الأمتار"};
 const ST=["استلام كامل مبالغ المشترين","توثيق عقد البيع مع المالك الأصلي","دفع رسوم التسجيل العقاري","تسجيل العقار باسم الشركة في دائرة التسجيل العقاري"];
 const mi=d=>{const a=d.split("-").map(Number);return Math.min(5,Math.max(0,(a[0]-2026)*12+a[1]-7))};
@@ -128,11 +128,11 @@ function rentBox(p){
  const d=pts2.map((q,i)=>(i?"L":"M")+q[0].toFixed(1)+" "+q[1].toFixed(1)).join(" ");
  const line=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;margin-top:6px" role="img" aria-label="مخطط خطي للأرباح الشهرية"><path d="M${L} ${H-B}H${W-R}" style="stroke:var(--bd);stroke-width:1;fill:none"/><path d="${d}" style="stroke:var(--pr);stroke-width:2.5;fill:none;stroke-linejoin:round;stroke-linecap:round"/>${pts2.map((q,i)=>`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="4" style="fill:var(--pr)"/><text x="${q[0].toFixed(1)}" y="${(q[1]-9).toFixed(1)}" text-anchor="middle" font-size="10" style="fill:var(--mu)">${(p.hist[i]*(1-FEE)/1e6).toFixed(2)}</text><text x="${q[0].toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="10" style="fill:var(--mu)">${MN[i]}</text>`).join("")}</svg>`;
  return `<div class="c"><h3>الإيجار والأرباح</h3><div class="m">الإيجار الشهري ${fmt(p.rent)} · بعد عمولة الإدارة ${Math.round(FEE*100)}% يبقى ${fmt(net)} ويُوزَّع على الأمتار</div><div class="r" style="margin:8px 0"><span>ربح المتر شهرياً: <b>${fmt(net/p.shares)}</b></span><span>العائد السنوي: <b>${(net*12/p.price*100).toFixed(1)}%</b></span></div><div class="m">الأرباح الموزعة شهرياً (مليون د.ع)</div>${line}<div class="m" style="margin-top:8px">أرقام تجريبية، والعوائد الحقيقية غير مضمونة. الأرباح تبدأ للمشتري بعد أن يصبح طلبه «منجز». قرارات التأجير تعود للإدارة وحدها.</div></div>`}
-function nav(){const t=[["list","العقارات"]];if(!admin){t.push(["mine","أمتاري وطلباتي"],["tx","عملياتي"])}if(admin){t.push(["notes","🔔 الإشعارات"+(unread()?` (${unread()})`:"")]);t.push(["acc","👤 طلبات الحسابات"+(pendAcc()?` (${pendAcc()})`:"")]);t.push(["esc","🏦 أمانات المشترين"+(pendPay()?` (${pendPay()})`:"")]);t.push(["req","📥 طلبات العقارات"+(pendReq()?` (${pendReq()})`:"")]);t.push(["exit","🔓 طلبات الإخراج"+(pendExit()?` (${pendExit()})`:"")]);t.push(["rev","💰 أرباح الإدارة"]);t.push(["admin","⚙️ الإدارة"])}
+function nav(){const t=[["list","العقارات"]];if(!admin){t.push(["mine","أمتاري وطلباتي"],["tx","عملياتي"],["wd","💸 سحب رصيد"+(withdraws.some(w=>w.status==="pending")?" ●":"")])}if(admin){t.push(["notes","🔔 الإشعارات"+(unread()?` (${unread()})`:"")]);t.push(["acc","👤 طلبات الحسابات"+(pendAcc()?` (${pendAcc()})`:"")]);t.push(["esc","🏦 أمانات المشترين"+(pendPay()?` (${pendPay()})`:"")]);t.push(["req","📥 طلبات العقارات"+(pendReq()?` (${pendReq()})`:"")]);t.push(["exit","🔓 طلبات الإخراج"+(pendExit()?` (${pendExit()})`:"")]);t.push(["rev","💰 أرباح الإدارة"]);t.push(["admin","⚙️ الإدارة"])}
  if(!admin&&!isActive())t.splice(0,t.length);
  document.getElementById("nav").innerHTML=t.map(x=>`<button class="${view===x[0]||(view==="item"&&x[0]==="list")?"on":""}" onclick="go('${x[0]}')">${x[1]}</button>`).join("");
  document.getElementById("r0").className=admin?"":"on";document.getElementById("r1").className=admin?"on":""}
-function setRole(a){admin=false;a=false;if((!a&&(view==="admin"||view==="rev"||view==="exit"||view==="req"||view==="esc"||view==="acc"))||(a&&(view==="add"||view==="acct")))view="list";render()}
+function setRole(a){admin=false;a=false;if((!a&&(view==="admin"||view==="rev"||view==="exit"||view==="req"||view==="esc"||view==="acc"))||(a&&(view==="add"||view==="acct"||view==="wd")))view="list";render()}
 function go(v,id){view=v;cur=id||null;render();window.scrollTo(0,0)}
 function itemView(p){
  const left=p.shares-p.sold;let h=card(p)+(p.partial?`<div class="c"><span class="bdg pe">بيع جزئي</span><div class="m" style="margin-top:6px">يبيع المالك ${p.shares} م² فقط من أصل ${p.totalSize} م²، ويحتفظ بالباقي (${p.retained} م²). الأمتار المعروضة هنا هي الجزء المباع فقط.</div></div>`:"")+galleryBox(p)+valBox(p)+mapBox(p)+rentBox(p);
@@ -187,11 +187,12 @@ function adminView(){
  if(admPropsOpen)props.forEach(p=>{h+=card(p,`<div style="margin-top:8px"><label>عرض الشارع (متر)</label><input id="st${p.id}" type="number" min="0" step="0.5" value="${p.street||0}"><label>ملكية العقار</label><select id="co${p.id}"><option value="0" ${p.co?"":"selected"}>ملك البائع (غير مسجل باسم الشركة)</option><option value="1" ${p.co?"selected":""}>مسجّل باسم الشركة</option></select><label>نوع العقار</label><select id="cm${p.id}"><option value="r" ${p.type==="r"?"selected":""}>سكني</option><option value="a" ${p.type==="a"?"selected":""}>شقة</option><option value="c" ${p.type==="c"?"selected":""}>تجاري</option><option value="l" ${p.type==="l"?"selected":""}>عرصة (أرض)</option></select><button class="b" onclick="saveInfo(${p.id})">حفظ المعلومات</button></div><div style="margin-top:12px"><label>تقييم العقار الحالي (د.ع)، يؤثر على سعر الشراء الجديد وقيمة أمتار الملاك</label><input id="val${p.id}" type="number" min="1" value="${Math.round(p.price)}"><button class="b" onclick="saveVal(${p.id})">تحديث التقييم</button></div><div style="margin-top:12px"><label>الإيجار الشهري (د.ع)، صفر يعني غير مؤجر</label><input id="rent${p.id}" type="number" min="0" value="${p.rent}"><label>صور العقار (حتى 8)</label>${pvHtml(p.photos,p.id)}<input id="ph${p.id}" type="file" accept="image/*" multiple onchange="addPhotos(${p.id},this)"><div class="r"><button class="b" onclick="saveRent(${p.id})">حفظ الإيجار</button>${p.status==="full"?`<button class="b p" onclick="go('item',${p.id})">إجراءات نقل الملكية</button>`:""}</div></div>`)});
  h+=`<div class="c adm"><h3>إضافة عقار</h3><label>الاسم</label><input id="an" placeholder="مثال: بيت 180 م²"><label>المحافظة</label><select id="ac" onchange="document.getElementById('dl').innerHTML=distOpts(this.value)">${GOV.map(g=>`<option>${g}</option>`).join("")}</select><label>الحي</label><input id="aa" list="dl" placeholder="اختر أو اكتب اسم الحي"><datalist id="dl">${distOpts(GOV[0])}</datalist><label>رقم القطعة</label><input id="ap" placeholder="مثال: 14/312"><label>عرض الشارع (متر)</label><input id="ast" type="number" min="0" step="0.5"><label>ملكية العقار</label><select id="aco"><option value="0">ملك البائع (غير مسجل باسم الشركة)</option><option value="1">مسجّل باسم الشركة</option></select><label>نوع العقار</label><select id="acm"><option value="r">سكني</option><option value="a">شقة</option><option value="c">تجاري</option><option value="l">عرصة (أرض)</option></select><label>السعر (د.ع)</label><input id="apr" type="number"><label>مساحة العقار (م²)، وكل متر يُباع كحصة</label><input id="as" type="number" value="100"><label>الإيجار الشهري (د.ع)، اتركه فارغاً إذا غير مؤجر</label><input id="ar" type="number"><label>صور العقار (حتى 6)</label><input id="aph" type="file" accept="image/*" multiple onchange="prevPhotos(this)"><div id="aprev" class="pv">${pvHtml(draftPhotos,-1)}</div><label>حدد الموقع بالضغط على الخريطة</label>${mapSvg({x:draft.x,y:draft.y,plot:"الموقع"},"dm",true)}<div id="aerr" class="m" style="margin:8px 0"></div><button class="b p" onclick="addProp()">إضافة العقار</button></div>`;
  return h}
-function render0(){if(!admin&&!isActive())view="acct";if(admin&&(view==="mine"||view==="tx"||view==="acct"||view==="msgs"||view==="chat"))view="list";nav();document.getElementById("ban").innerHTML=admin||!isActive()?"":banHtml();document.getElementById("bal").innerHTML=admin||!isActive()?"":balHtml();document.getElementById("ico").innerHTML=admin?"":icoHtml();const a=document.getElementById("app");
+function render0(){if(!admin&&!isActive())view="acct";if(admin&&(view==="mine"||view==="tx"||view==="acct"||view==="wd"||view==="msgs"||view==="chat"))view="list";nav();document.getElementById("ban").innerHTML=admin||!isActive()?"":banHtml();document.getElementById("bal").innerHTML=admin||!isActive()?"":balHtml();document.getElementById("ico").innerHTML=admin?"":icoHtml();const a=document.getElementById("app");
  if(view==="list")a.innerHTML=listView();
  else if(view==="item")a.innerHTML=itemView(P(cur));
  else if(view==="mine")a.innerHTML=mineView();
  else if(view==="tx")a.innerHTML=txView();
+ else if(view==="wd")a.innerHTML=wdView();
  else if(view==="rev")a.innerHTML=revView();
  else if(view==="msgs")a.innerHTML=msgsView();
  else if(view==="chat")a.innerHTML=chatView();
@@ -236,6 +237,27 @@ function banHtml(){const n=notes.find(x=>x.id===bannerId);if(!n||n.read)return "
 function closeBan(){bannerId=0;render()}
 function togPM(i){if(PM[i].on&&PM.filter(x=>x.on).length<=1){toast("لازم تبقى وسيلة دفع واحدة على الأقل");return}PM[i].on=!PM[i].on;render()}
 function jumpSell(pid){togSellP(pid);if(!sellP[pid])return;const e=document.getElementById("sell"+pid);if(e)e.scrollIntoView({behavior:"smooth",block:"center"})}
+const WDS={pending:["قيد المراجعة","pe"],done:["تم التحويل","ok"],rejected:["مرفوض","rj"]};
+function wdView(){const a=avail();
+ let h=`<div class="c"><div class="r"><b>سحب رصيد</b><span>المتاح للسحب: <b>${fmt(a)}</b> د.ع</span></div><div class="m" style="margin-top:4px">(مبالغ مستردة ${fmt(refundBal)} · مبيعات ${fmt(salesBal)} · إيجارات ${fmt(wallet)})</div>
+ <div class="m" style="margin-top:8px">المبلغ المراد سحبه (د.ع)</div><input id="wda" inputmode="numeric" placeholder="مثال: 500000" style="width:100%">
+ <div class="m" style="margin-top:8px">وسيلة استلام المبلغ</div><select id="wdm" style="width:100%">${payOpts(true)}</select>
+ <div class="m" style="margin-top:8px">رقم الحساب / الهاتف المستلم</div><input id="wdd" placeholder="رقم زين كاش أو الكي كارد أو الحساب البنكي" style="width:100%">
+ <button class="p" style="margin-top:10px;width:100%" onclick="askWd()">إرسال طلب السحب</button>
+ <div class="m" style="margin-top:6px">يُحجز المبلغ من رصيدك فور الإرسال، وتحوّله لك الإدارة. إن رُفض الطلب يعود المبلغ إلى رصيدك.</div></div>`;
+ if(!withdraws.length)return h+'<div class="c m">لا توجد طلبات سحب بعد.</div>';
+ return h+withdraws.slice().reverse().map(w=>`<div class="c"><div class="r"><b>${fmt(w.amt)} د.ع</b>${badge(WDS[w.status])}</div><div class="r m"><span>${esc(w.method)} · ${esc(w.acct)}</span><span>${esc(w.date)}</span></div>${w.status==="rejected"?`<div class="m">أُعيد المبلغ إلى رصيدك.${w.reason?" السبب: "+esc(w.reason):""}</div>`:""}${w.status==="done"&&w.ref?`<div class="m">مرجع التحويل: ${esc(w.ref)}</div>`:""}</div>`).join("")}
+function wdIn(){const amt=Math.floor(Number(String(document.getElementById("wda").value||"").replace(/[^0-9]/g,""))),m=document.getElementById("wdm").value,ac=String(document.getElementById("wdd").value||"").trim();
+ if(!(amt>0)){toast("اكتب مبلغاً صحيحاً");return null}
+ if(amt>avail()){toast("المبلغ أكبر من رصيدك المتاح");return null}
+ if(!m){toast("اختر وسيلة الاستلام");return null}
+ if(ac.length<4){toast("اكتب رقم الحساب أو الهاتف المستلم");return null}
+ return{amt:amt,m:m,ac:ac}}
+function askWd(){if(!needActive())return;const v=wdIn();if(!v)return;
+ askConfirm("تأكيد طلب السحب",[["المبلغ",fmt(v.amt)+" د.ع"],["وسيلة الاستلام",esc(v.m)],["المستلم",esc(v.ac)]],"يُحجز المبلغ من رصيدك حتى تحوّله الإدارة.",()=>submitWd(v.amt,v.m,v.ac),"إرسال")}
+function submitWd(amt,m,ac){if(amt>avail()){toast("المبلغ أكبر من رصيدك المتاح");return}
+ spend(FROM_BAL,amt);withdraws.push({id:nextW++,amt:amt,method:m,acct:ac,date:today(),status:"pending"});
+ notify("تم إرسال طلب سحب "+fmt(amt)+" د.ع إلى الإدارة.",0);toast("تم إرسال طلب السحب");go("wd")}
 function txView(){
  if(!txs.length)return '<div class="c m">لا توجد عمليات بعد.</div>';
  return txs.slice().reverse().map(t=>{const p=P(t.prop),tot=t.qty*t.price;
@@ -290,7 +312,7 @@ const EYE='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="c
 const EYEOFF='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.9 10.9 0 0 1 12 20C5 20 1 12 1 12a18.5 18.5 0 0 1 5.1-5.9M9.9 4.2A10.7 10.7 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2M1 1l22 22"/></svg>';
 const ACC="1000-2451";
 const portValue=()=>orders.reduce((x,o)=>{if(o.status!=="done")return x;const q=P(o.prop);return x+o.qty*q.price/q.shares},0);
-function balHtml(){const m="******";return `<div class="bal"><div><div class="m">العوائد</div><b>${showBal?fmt(wallet+refundBal):m}</b><div class="m" style="margin-top:6px">القيمة التقديرية لأمتارك</div><b>${showBal?fmt(portValue()):m}</b></div><div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div class="m" style="text-align:center"><b style="font-size:15px;color:var(--tx)">${esc(myAcct()?myAcct().name:"")}</b><br>رقم الحساب<br><b dir="ltr" style="font-size:15px">${myAcct()&&myAcct().status==="active"?myAcct().accNo:"غير مفعّل"}</b></div><button class="eye" onclick="togBal()" aria-label="${showBal?"إخفاء المبالغ":"إظهار المبالغ"}" title="${showBal?"إخفاء":"إظهار"}">${showBal?EYEOFF:EYE}</button></div></div>`}
+function balHtml(){const m="******";return `<div class="bal"><div><div class="m">رصيد الحساب</div><b>${showBal?fmt(avail()):m}</b><div class="m" style="margin-top:6px">القيمة التقديرية لأمتارك</div><b>${showBal?fmt(portValue()):m}</b></div><div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div class="m" style="text-align:center"><b style="font-size:15px;color:var(--tx)">${esc(myAcct()?myAcct().name:"")}</b><br>رقم الحساب<br><b dir="ltr" style="font-size:15px">${myAcct()&&myAcct().status==="active"?myAcct().accNo:"غير مفعّل"}</b></div><button class="eye" onclick="togBal()" aria-label="${showBal?"إخفاء المبالغ":"إظهار المبالغ"}" title="${showBal?"إخفاء":"إظهار"}">${showBal?EYEOFF:EYE}</button></div></div>`}
 const SV=d=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const I_PLUS=SV('<circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/>'),I_MSG=SV('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'),I_BELL=SV('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>'),I_USER=SV('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>');
 function icoHtml(){const b=(v,svg,lab,n)=>`<button class="ib ${view===v?"on":""}" onclick="go('${v}')" aria-label="${lab}" title="${lab}">${svg}<span>${lab}</span>${n?`<span class="nb">${n}</span>`:""}</button>`;
@@ -782,7 +804,7 @@ function addProp(){const g=i=>document.getElementById(i).value.trim();
 const SB_URL="https://dbrfpzxmlypqjgvyvvfd.supabase.co",SB_KEY="sb_publishable_VA2pzGacAjeeIk2Yn1RySw_Jj8ZemB0";
 let authed=false,authMode="login",sess=null,saveT=0,lastJ="",booting=false,authMsg="",authBusy=false;
 const SEEDP=JSON.parse(JSON.stringify(props));let SHARED=null,BASE={},decId=0;
-function snapState(){return {v:2,decId:decId,a:{orders,listings,txs,notes,threads,exits,requests,ledger},adj:calcAdj(),n:{wallet,salesBal,refundBal,nextLg,nextX,nextTh,nextR,nextO,nextT,nextL,nextP,nextN}}}
+function snapState(){return {v:2,decId:decId,a:{orders,listings,txs,notes,threads,exits,requests,ledger,withdraws},adj:calcAdj(),n:{wallet,salesBal,refundBal,nextW,nextLg,nextX,nextTh,nextR,nextO,nextT,nextL,nextP,nextN}}}
 const SEED=JSON.stringify(snapState());
 function calcAdj(){const adj={};props.forEach(p=>{const b=BASE[p.id];if(!b)return;const ds=p.sold-b.sold,de=(p.exited||0)-(b.exited||0),dq=(p.escrow||0)-(b.escrow||0);if(ds||de||dq)adj[p.id]={sold:ds,exited:de,escrow:dq}});return adj}
 function mergeProps(adj){const src=(SHARED&&SHARED.length)?SHARED:SEEDP;props.length=0;BASE={};adj=adj||{};
@@ -803,8 +825,11 @@ function applyDec(rows){let ch=false;(rows||[]).slice().sort((a,b)=>a.id-b.id).f
   else if(d.act==="reject"){const t=txs.find(z=>z.id===o.tid),amt=o.qty*o.buy,fee=t?t.fee:0;
    if(p.status!=="done"){p.sold=Math.max(0,p.sold-o.qty);p.escrow=Math.max(0,(p.escrow||0)-amt);if(p.status==="full"&&p.sold<p.shares)p.status="open"}
    refundBal+=amt+fee;if(t)t.status="refunded";if(fee>0)ledger.push({id:nextLg++,type:"refund",prop:o.prop,amount:-fee,date:today()});
-   txs.push({id:nextT++,type:"refund",prop:o.prop,qty:o.qty,price:o.buy,fee:0,kept:0,method:"العوائد",date:today(),status:"done",why:"رفضت الإدارة طلبك"+(d.reason?": "+d.reason:"")});
-   orders.splice(orders.indexOf(o),1);notify("رفضت الإدارة طلبك في «"+p.name+"» وأُعيد "+fmt(amt+fee)+" كاملاً إلى عوائدك."+(d.reason?" السبب: "+d.reason:""),o.prop)}}
+   txs.push({id:nextT++,type:"refund",prop:o.prop,qty:o.qty,price:o.buy,fee:0,kept:0,method:"رصيد الحساب",date:today(),status:"done",why:"رفضت الإدارة طلبك"+(d.reason?": "+d.reason:"")});
+   orders.splice(orders.indexOf(o),1);notify("رفضت الإدارة طلبك في «"+p.name+"» وأُعيد "+fmt(amt+fee)+" كاملاً إلى رصيد حسابك."+(d.reason?" السبب: "+d.reason:""),o.prop)}}
+ else if(r.kind==="withdraw"){const w=withdraws.find(x=>x.id===r.ref);if(!w||w.status!=="pending")return;
+  if(d.act==="done"){w.status="done";w.ref=d.ref||"";notify("حوّلت الإدارة طلب سحبك: "+fmt(w.amt)+" د.ع عبر "+w.method+".",0)}
+  else if(d.act==="reject"){w.status="rejected";w.reason=d.reason||"";refundBal+=w.amt;notify("رُفض طلب سحب "+fmt(w.amt)+" د.ع وأُعيد المبلغ إلى رصيدك."+(d.reason?" السبب: "+d.reason:""),0)}}
  else if(r.kind==="request"){const q=requests.find(x=>x.id===r.ref&&x.mine);if(!q||q.status!=="pending")return;
   if(d.status==="approved"){q.status="approved";q.propId=d.propId;notify("تمت الموافقة على عقارك «"+q.name+"» ونُشر في قائمة العقارات.",d.propId)}
   else if(d.status==="rejected"){q.status="rejected";q.reason=d.reason||"";notify("رُفض طلب نشر «"+q.name+"». السبب: "+q.reason,0)}}});return ch}
@@ -812,9 +837,9 @@ async function loadDec(){const r=await sb("/rest/v1/admin_decisions?select=id,ki
 async function loadShared(){const a=await sb("/rest/v1/shared_props?select=id,data&order=id");const b=await sb("/rest/v1/app_settings?select=key,value");
  if(a.ok&&Array.isArray(a.j)&&a.j.length)SHARED=a.j.map(r=>r.data);
  if(b.ok)applySettings(b.j);return a.ok}
-function applyState(d){const A={orders,listings,txs,notes,threads,exits,requests,ledger};
+function applyState(d){const A={orders,listings,txs,notes,threads,exits,requests,ledger,withdraws};
  for(const k in A){const src=(d.a&&d.a[k])||[];A[k].length=0;JSON.parse(JSON.stringify(src)).forEach(x=>A[k].push(x))}
- const n=d.n||{};wallet=n.wallet||0;salesBal=n.salesBal||0;refundBal=n.refundBal||0;nextLg=n.nextLg||1;nextX=n.nextX||1;nextTh=n.nextTh||1;nextR=n.nextR||2;nextO=n.nextO||1;nextT=n.nextT||1;nextL=n.nextL||6;nextP=Math.max(n.nextP||8,nextP);nextN=n.nextN||1;
+ const n=d.n||{};wallet=n.wallet||0;salesBal=n.salesBal||0;refundBal=n.refundBal||0;nextW=n.nextW||1;nextLg=n.nextLg||1;nextX=n.nextX||1;nextTh=n.nextTh||1;nextR=n.nextR||2;nextO=n.nextO||1;nextT=n.nextT||1;nextL=n.nextL||6;nextP=Math.max(n.nextP||8,nextP);nextN=n.nextN||1;
 
 
  decId=d.decId||0;mergeProps(d.adj||{});syncOrders()}
