@@ -35,12 +35,12 @@ td,th{padding:6px 8px;border-bottom:1px solid #e6ebe9;text-align:right}
 </div>
 <script>
 var SB_URL="https://dbrfpzxmlypqjgvyvvfd.supabase.co",SB_KEY="sb_publishable_VA2pzGacAjeeIk2Yn1RySw_Jj8ZemB0";
-var sess=null,tab="acc",profiles=[],states=[],busy=false,msg="",flt="pending";
+var sess=null,tab="acc",profiles=[],states=[],busy=false,msg="",flt="pending",sprops=[],settings={},editId=null,perr="",GOV=["بغداد","نينوى","البصرة","ذي قار","الأنبار","ديالى","دهوك","أربيل","السليمانية","كركوك","صلاح الدين","النجف","كربلاء","بابل","واسط","ميسان","المثنى","القادسية","حلبجة"],TYN={r:"سكني",a:"شقة",c:"تجاري",l:"عرصة"},STN={open:"مفتوح للشراء",full:"مكتمل بانتظار التسجيل",done:"مسجّل باسم الشركة"};
 function esc(x){return String(x==null?"":x).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function fmt(n){return Number(n||0).toLocaleString("en-US")}
 function ssGet(){try{return JSON.parse(localStorage.getItem("mq_admin")||"null")}catch(e){return null}}
 function ssSet(v){try{if(v)localStorage.setItem("mq_admin",JSON.stringify(v));else localStorage.removeItem("mq_admin")}catch(e){}}
-async function sb(path,o){o=o||{};var h={apikey:SB_KEY,"Content-Type":"application/json"};if(sess&&!o.anon)h.Authorization="Bearer "+sess.access_token;
+async function sb(path,o){o=o||{};var h={apikey:SB_KEY,"Content-Type":"application/json"};if(sess&&!o.anon)h.Authorization="Bearer "+sess.access_token;if(o.prefer)h.Prefer=o.prefer;
  var r;try{r=await fetch(SB_URL+path,{method:o.method||"GET",headers:h,body:o.body?JSON.stringify(o.body):undefined})}catch(e){return{ok:false,status:0,j:null}}
  var j=null;try{j=await r.json()}catch(e){}return{ok:r.ok,status:r.status,j:j}}
 function setSess(j){if(!j||!j.access_token)return false;sess={access_token:j.access_token,refresh_token:j.refresh_token,expires_at:Math.floor(Date.now()/1000)+(j.expires_in||3600),uid:(j.user&&j.user.id)||(sess&&sess.uid)};ssSet(sess);return true}
@@ -57,16 +57,18 @@ async function enter(){var me=await sb("/rest/v1/profiles?select=is_admin,full_n
  if(!me.ok||!me.j||!me.j[0]||!me.j[0].is_admin){sess=null;ssSet(null);msg="هذا الحساب ليس لديه صلاحية الإدارة.";draw();return}
  await loadData();draw()}
 async function loadData(){var a=await sb("/rest/v1/profiles?select=id,full_name,phone,email,status,is_admin,created_at&order=created_at.desc");profiles=(a.ok&&a.j)||[];
- var b=await sb("/rest/v1/user_state?select=user_id,data,updated_at");states=(b.ok&&b.j)||[]}
+ var b=await sb("/rest/v1/user_state?select=user_id,data,updated_at");states=(b.ok&&b.j)||[];
+ var c=await sb("/rest/v1/shared_props?select=id,data&order=id");sprops=(c.ok&&c.j)?c.j.map(function(r){return r.data}):[];
+ var d=await sb("/rest/v1/app_settings?select=key,value");settings={};if(d.ok&&d.j)d.j.forEach(function(r){settings[r.key]=r.value})}
 function stOf(id){for(var i=0;i<states.length;i++)if(states[i].user_id===id)return states[i];return null}
 function badge(s){return s==="approved"?'<span class="bdg ok">مفعّل</span>':s==="rejected"?'<span class="bdg rj">مرفوض</span>':'<span class="bdg pe">قيد المراجعة</span>'}
 function draw(){var app=document.getElementById("app"),out=document.getElementById("out");
  if(!sess){out.style.display="none";app.innerHTML=loginHtml();return}
  out.style.display="";
  var np=profiles.filter(function(p){return p.status==="pending"}).length;
- var h='<div class="tabs"><button class="'+(tab==="acc"?"on":"")+'" onclick="setTab(\'acc\')">الحسابات'+(np?" ("+np+")":"")+'</button><button class="'+(tab==="act"?"on":"")+'" onclick="setTab(\'act\')">نشاط المستخدمين</button><button onclick="reload()">تحديث ↻</button></div>';
- h+=tab==="acc"?accHtml():actHtml();app.innerHTML=h}
-function setTab(t){tab=t;draw()}
+ var h='<div class="tabs"><button class="'+(tab==="acc"?"on":"")+'" onclick="setTab(\'acc\')">الحسابات'+(np?" ("+np+")":"")+'</button><button class="'+(tab==="props"?"on":"")+'" onclick="setTab(\'props\')">العقارات</button><button class="'+(tab==="fees"?"on":"")+'" onclick="setTab(\'fees\')">العمولات والدفع</button><button class="'+(tab==="act"?"on":"")+'" onclick="setTab(\'act\')">نشاط المستخدمين</button><button onclick="reload()">تحديث ↻</button></div>';
+ h+=tab==="acc"?accHtml():tab==="props"?propsHtml():tab==="fees"?feesHtml():actHtml();app.innerHTML=h}
+function setTab(t){tab=t;editId=null;perr="";draw()}
 async function reload(){if(!(await fresh())){logout();return}await loadData();draw()}
 function accHtml(){var h='<div class="c"><div class="r"><b>طلبات الحسابات</b><span><select id="f" onchange="flt=this.value;draw()"><option value="pending"'+(flt==="pending"?" selected":"")+'>قيد المراجعة</option><option value="approved"'+(flt==="approved"?" selected":"")+'>المفعّلة</option><option value="rejected"'+(flt==="rejected"?" selected":"")+'>المرفوضة</option><option value="all"'+(flt==="all"?" selected":"")+'>الكل</option></select></span></div></div>';
  var l=profiles.filter(function(p){return flt==="all"||p.status===flt});
@@ -88,6 +90,62 @@ function actHtml(){var h='<div class="c m">يعرض هذا القسم ما يف�
   if(ords.length){h+='<table><tr><th>العقار</th><th>الأمتار</th><th>سعر المتر</th><th>الحالة</th></tr>';ords.forEach(function(o){h+='<tr><td>'+esc(pn(o.prop))+'</td><td>'+esc(o.qty)+'</td><td>'+fmt(o.buy)+'</td><td>'+esc(o.status)+'</td></tr>'});h+='</table>'}
   h+='<div class="m" style="margin-top:6px">آخر تحديث: '+esc(String(s.updated_at||"").slice(0,16).replace("T"," "))+'</div></div>'});
  if(!any)h+='<div class="c m">لا يوجد نشاط بعد.</div>';return h}
+
+function opt(v,t,sel){return '<option value="'+esc(v)+'"'+(sel?" selected":"")+'>'+esc(t)+'</option>'}
+function propsHtml(){var h='<div class="c r"><b>إدارة العقارات ('+sprops.length+')</b><button class="p" onclick="editProp(\'new\')">+ إضافة عقار</button></div>';
+ if(editId==="new")h+=propForm(null);
+ sprops.forEach(function(p){
+  if(editId===p.id){h+=propForm(p);return}
+  var pct=p.shares?Math.round(p.sold/p.shares*100):0;
+  h+='<div class="c"><div class="r"><b>'+esc(p.name)+'</b><span class="bdg '+(p.status==="open"?"pe":"ok")+'">'+esc(STN[p.status]||p.status)+'</span></div><div class="m">'+esc(p.city)+' · '+esc(p.area)+' · '+esc(TYN[p.type]||p.type)+' · قطعة '+esc(p.plot)+'</div><div class="r" style="margin-top:6px"><span>السعر: <b>'+fmt(p.price)+'</b> د.ع</span><span>المباع: <b>'+p.sold+'/'+p.shares+'</b> م² ('+pct+'%)</span><span>الإيجار: <b>'+fmt(p.rent)+'</b></span></div><div style="margin-top:8px"><button onclick="editProp('+p.id+')">تعديل</button></div></div>'});
+ return h}
+function propForm(p){var n=!p;p=p||{name:"",city:"بغداد",area:"",plot:"",street:0,type:"r",price:"",shares:"",sold:0,rent:0,status:"open",co:true,x:50,y:50,regNo:"",regDate:""};
+ return '<div class="c" style="border:2px solid #0f5c4a"><b>'+(n?"إضافة عقار جديد":"تعديل: "+esc(p.name))+'</b>'
+ +'<label>اسم العقار</label><input id="pn" value="'+esc(p.name)+'">'
+ +'<div class="r"><div style="flex:1;min-width:150px"><label>المحافظة</label><select id="pc" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cfd8d5">'+GOV.map(function(g){return opt(g,g,g===p.city)}).join("")+'</select></div><div style="flex:1;min-width:150px"><label>المنطقة</label><input id="pa" value="'+esc(p.area)+'"></div></div>'
+ +'<div class="r"><div style="flex:1;min-width:120px"><label>رقم القطعة</label><input id="pp" value="'+esc(p.plot)+'" dir="ltr"></div><div style="flex:1;min-width:120px"><label>عرض الشارع (م)</label><input id="ps" type="number" value="'+esc(p.street||0)+'"></div><div style="flex:1;min-width:120px"><label>النوع</label><select id="pt" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cfd8d5">'+["r","a","c","l"].map(function(k){return opt(k,TYN[k],k===p.type)}).join("")+'</select></div></div>'
+ +'<div class="r"><div style="flex:1;min-width:140px"><label>السعر الكلي (د.ع)</label><input id="pr" type="number" value="'+esc(p.price)+'"></div><div style="flex:1;min-width:120px"><label>المساحة (م² = عدد الأمتار)</label><input id="pm" type="number" value="'+esc(p.shares)+'"></div><div style="flex:1;min-width:120px"><label>الأمتار المباعة</label><input id="po" type="number" value="'+esc(p.sold)+'"></div></div>'
+ +'<div class="r"><div style="flex:1;min-width:140px"><label>الإيجار الشهري (د.ع)</label><input id="pe" type="number" value="'+esc(p.rent)+'"></div><div style="flex:1;min-width:140px"><label>الحالة</label><select id="pst" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cfd8d5">'+["open","full","done"].map(function(k){return opt(k,STN[k],k===p.status)}).join("")+'</select></div><div style="flex:1;min-width:140px"><label>مسجّل باسم الشركة؟</label><select id="pco" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cfd8d5">'+opt("1","نعم",p.co)+opt("0","لا (باسم المالك)",!p.co)+'</select></div></div>'
+ +'<div class="r"><div style="flex:1;min-width:140px"><label>رقم سند التسجيل (عند «مسجّل»)</label><input id="prn" value="'+esc(p.regNo||"")+'" dir="ltr"></div><div style="flex:1;min-width:140px"><label>تاريخ التسجيل</label><input id="prd" type="date" value="'+esc(p.regDate||"")+'"></div></div>'
+ +'<div class="r"><div style="flex:1;min-width:100px"><label>موقع الخريطة X (0-100)</label><input id="px" type="number" value="'+esc(p.x)+'"></div><div style="flex:1;min-width:100px"><label>Y (0-100)</label><input id="py" type="number" value="'+esc(p.y)+'"></div></div>'
+ +'<div class="err">'+esc(perr)+'</div><div class="r" style="justify-content:flex-start"><button class="p" '+(busy?"disabled":"")+' onclick="saveProp()">حفظ</button><button onclick="editProp(null)">إلغاء</button></div></div>'}
+function editProp(id){editId=id;perr="";draw()}
+async function saveProp(){if(busy)return;var g=function(i){return document.getElementById(i).value.trim()};
+ var name=g("pn"),price=+g("pr"),shares=Math.floor(+g("pm")),sold=Math.floor(+g("po")),rent=+g("pe")||0,st=g("pst"),x=+g("px"),y=+g("py"),plot=g("pp");
+ if(!name||!plot||!(price>0)||!(shares>=1)){perr="أكمل الاسم ورقم القطعة والسعر والمساحة.";draw();return}
+ if(!(sold>=0)||sold>shares){perr="الأمتار المباعة يجب أن تكون بين 0 والمساحة الكلية.";draw();return}
+ if(!(x>=0&&x<=100&&y>=0&&y<=100)){perr="موقع الخريطة بين 0 و100.";draw();return}
+ if(rent<0){perr="الإيجار لا يكون سالباً.";draw();return}
+ if(st==="done"&&!g("prn")){perr="أدخل رقم سند التسجيل للحالة «مسجّل باسم الشركة».";draw();return}
+ if(st==="done"&&sold<shares){perr="لا يمكن تسجيل العقار قبل بيع كل أمتاره.";draw();return}
+ var old=null;if(editId!=="new")for(var i=0;i<sprops.length;i++)if(sprops[i].id===editId)old=sprops[i];
+ var id=old?old.id:(sprops.reduce(function(m,p){return Math.max(m,p.id)},0)+1);
+ var d=old?JSON.parse(JSON.stringify(old)):{id:id,photos:[],collected:false,deed:"",payout:null,hist:[0,0,0,0,0,rent],vhist:[null,null,null,null,null,price]};
+ if(old){if(!d.vhist)d.vhist=[null,null,null,null,null,price];if(!d.hist)d.hist=[0,0,0,0,0,rent];if(price!==old.price)d.vhist[5]=price;if(rent!==old.rent)d.hist[5]=rent}
+ d.name=name;d.city=g("pc");d.area=g("pa");d.plot=plot;d.street=+g("ps")||0;d.type=g("pt");d.price=price;d.shares=shares;d.sold=sold;d.rent=rent;d.status=st;d.co=g("pco")==="1"||st==="done";d.x=x;d.y=y;d.regNo=st==="done"?g("prn"):"";d.regDate=st==="done"?(g("prd")||new Date().toISOString().slice(0,10)):"";
+ d.escrow=st==="done"?0:Math.round(sold*price/shares);
+ if(!(await fresh())){logout();return}busy=true;draw();
+ var r=await sb("/rest/v1/shared_props?on_conflict=id",{method:"POST",prefer:"resolution=merge-duplicates,return=minimal",body:[{id:id,data:d,updated_at:new Date().toISOString()}]});
+ busy=false;if(!r.ok){perr="تعذّر الحفظ ("+r.status+").";draw();return}
+ editId=null;perr="";await loadData();draw()}
+var FL=[["SALE_FEE","عمولة الشركة على بيع العقار (من المالك) %",20],["TFEE","رسوم النقل والتسجيل %",20],["FEE","عمولة إدارة الإيجار %",50],["SFEE","عمولة السوق الثانوي (من البائع) %",10],["BUY_FEE","دلالية الشراء (غير مستردة) %",10],["EXFEE","رسوم إخراج الأمتار %",10],["PBAND","نطاق السعر المسموح عن السعر التقديري ± % (0 = بلا حد)",90]];
+function feesHtml(){var f=settings.fees||{},pm=settings.pm||[],h='<div class="c"><b>العمولات والرسوم</b><div class="m">تُطبَّق على التطبيق عند فتح المستخدمين له أو عودتهم إليه.</div>';
+ FL.forEach(function(x){var v=f[x[0]];h+='<label>'+esc(x[1])+'</label><input id="f_'+x[0]+'" type="number" step="0.1" min="0" max="'+x[2]+'" value="'+(v==null?"":+(v*100).toFixed(2))+'">'});
+ h+='<label>الحد الأدنى لمساحة الجزء عند البيع الجزئي ولأمتار الإخراج (م²)</label><input id="f_MINPART" type="number" min="1" value="'+(f.MINPART==null?100:f.MINPART)+'">';
+ h+='<div style="margin-top:12px"><b>وسائل الدفع</b></div>';
+ pm.forEach(function(x,i){h+='<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pm_'+i+'" style="width:auto"'+(x.on?" checked":"")+'><span>'+esc(x.n)+'</span></label>'});
+ h+='<div class="err" id="ferr"></div><button class="p" '+(busy?"disabled":"")+' onclick="saveFees()">حفظ</button></div>';return h}
+async function saveFees(){if(busy)return;var f={},er=document.getElementById("ferr"),bad=false;
+ FL.forEach(function(x){var v=parseFloat(document.getElementById("f_"+x[0]).value);if(isNaN(v)||v<0||v>x[2])bad=true;else f[x[0]]=Math.round(v*100)/10000});
+ var mp=Math.floor(+document.getElementById("f_MINPART").value);if(!(mp>=1)||mp>100000)bad=true;f.MINPART=mp;
+ if(bad){er.textContent="تحقق من القيم المدخلة (ضمن الحدود المسموحة).";return}
+ var pm=(settings.pm||[]).map(function(x,i){return {n:x.n,on:document.getElementById("pm_"+i).checked}});
+ if(!pm.some(function(x){return x.on})){er.textContent="فعّل وسيلة دفع واحدة على الأقل.";return}
+ if(!(await fresh())){logout();return}busy=true;draw();
+ var now=new Date().toISOString();
+ var r=await sb("/rest/v1/app_settings?on_conflict=key",{method:"POST",prefer:"resolution=merge-duplicates,return=minimal",body:[{key:"fees",value:f,updated_at:now},{key:"pm",value:pm,updated_at:now}]});
+ busy=false;if(!r.ok){alert("تعذّر الحفظ ("+r.status+")");draw();return}
+ await loadData();draw();alert("تم الحفظ")}
 function logout(){sess=null;ssSet(null);profiles=[];states=[];msg="";draw()}
 (async function(){sess=ssGet();if(!sess||!sess.refresh_token||!sess.uid){sess=null;draw();return}
  document.getElementById("app").innerHTML='<div class="c m">جارٍ التحميل…</div>';

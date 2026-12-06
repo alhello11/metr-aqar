@@ -770,13 +770,32 @@ function addProp(){const g=i=>document.getElementById(i).value.trim();
 /* ====== Supabase cloud layer ====== */
 const SB_URL="https://dbrfpzxmlypqjgvyvvfd.supabase.co",SB_KEY="sb_publishable_VA2pzGacAjeeIk2Yn1RySw_Jj8ZemB0";
 let authed=false,authMode="login",sess=null,saveT=0,lastJ="",booting=false,authMsg="",authBusy=false;
+const SEEDP=JSON.parse(JSON.stringify(props));let SHARED=null,BASE={};
+function snapState(){return {v:2,a:{orders,listings,txs,notes,threads,exits,requests,ledger},adj:calcAdj(),n:{wallet,salesBal,refundBal,nextLg,nextX,nextTh,nextR,nextO,nextT,nextL,nextP,nextN}}}
 const SEED=JSON.stringify(snapState());
-function snapState(){return {v:1,a:{props,orders,listings,txs,notes,threads,exits,requests,ledger},n:{wallet,salesBal,refundBal,nextLg,nextX,nextTh,nextR,nextO,nextT,nextL,nextP,nextN}}}
-function applyState(d){const A={props,orders,listings,txs,notes,threads,exits,requests,ledger};
+function calcAdj(){const adj={};props.forEach(p=>{const b=BASE[p.id];if(!b)return;const ds=p.sold-b.sold,de=(p.exited||0)-(b.exited||0),dq=(p.escrow||0)-(b.escrow||0);if(ds||de||dq)adj[p.id]={sold:ds,exited:de,escrow:dq}});return adj}
+function mergeProps(adj){const src=(SHARED&&SHARED.length)?SHARED:SEEDP;props.length=0;BASE={};adj=adj||{};
+ src.forEach(x=>{const p=JSON.parse(JSON.stringify(x));BASE[p.id]={sold:p.sold,exited:p.exited||0,escrow:p.escrow||0};const a=adj[p.id];
+  if(a){if(p.status!=="done"){p.sold=Math.min(p.shares,Math.max(0,p.sold+(a.sold||0)));p.escrow=Math.max(0,(p.escrow||0)+(a.escrow||0))}if(a.exited)p.exited=Math.max(0,(p.exited||0)+a.exited)}
+  if(!p.deed){const sd=SEEDP.find(z=>z.id===p.id);if(sd&&sd.deed&&p.regNo)p.deed=sd.deed}
+  if(p.status==="open"&&p.sold>=p.shares)p.status="full";else if(a&&a.sold<0&&p.status==="full"&&p.sold<p.shares)p.status="open";
+  props.push(p)});
+ if(typeof nextP!=="undefined"){props.forEach(p=>{if(p.id>=nextP)nextP=p.id+1})}}
+function applySettings(rows){const m={};(rows||[]).forEach(r=>{m[r.key]=r.value});const f=m.fees;
+ if(f){const n=(k,lo,hi)=>typeof f[k]==="number"&&f[k]>=lo&&f[k]<=hi;
+  if(n("FEE",0,.5))FEE=f.FEE;if(n("SALE_FEE",0,.2))SALE_FEE=f.SALE_FEE;if(n("TFEE",0,.2))TFEE=f.TFEE;if(n("SFEE",0,.1))SFEE=f.SFEE;if(n("BUY_FEE",0,.1))BUY_FEE=f.BUY_FEE;if(n("EXFEE",0,.1))EXFEE=f.EXFEE;if(n("PBAND",0,.9))PBAND=f.PBAND;if(n("MINPART",1,100000))MINPART=f.MINPART}
+ if(Array.isArray(m.pm)){m.pm.forEach(x=>{const q=PM.find(z=>z.n===x.n);if(q)q.on=!!x.on})}}
+async function loadShared(){const a=await sb("/rest/v1/shared_props?select=id,data&order=id");const b=await sb("/rest/v1/app_settings?select=key,value");
+ if(a.ok&&Array.isArray(a.j)&&a.j.length)SHARED=a.j.map(r=>r.data);
+ if(b.ok)applySettings(b.j);return a.ok}
+function applyState(d){const A={orders,listings,txs,notes,threads,exits,requests,ledger};
  for(const k in A){const src=(d.a&&d.a[k])||[];A[k].length=0;JSON.parse(JSON.stringify(src)).forEach(x=>A[k].push(x))}
- const n=d.n||{};wallet=n.wallet||0;salesBal=n.salesBal||0;refundBal=n.refundBal||0;nextLg=n.nextLg||1;nextX=n.nextX||1;nextTh=n.nextTh||1;nextR=n.nextR||2;nextO=n.nextO||1;nextT=n.nextT||1;nextL=n.nextL||6;nextP=n.nextP||8;nextN=n.nextN||1}
-function cleanState(){const d=JSON.parse(SEED);
- d.a.orders.forEach(o=>{if(o.status==="pending"){const p=d.a.props.find(x=>x.id===o.prop);if(p&&p.status==="open")p.sold=Math.max(0,p.sold-o.qty)}});
+ const n=d.n||{};wallet=n.wallet||0;salesBal=n.salesBal||0;refundBal=n.refundBal||0;nextLg=n.nextLg||1;nextX=n.nextX||1;nextTh=n.nextTh||1;nextR=n.nextR||2;nextO=n.nextO||1;nextT=n.nextT||1;nextL=n.nextL||6;nextP=Math.max(n.nextP||8,nextP);nextN=n.nextN||1;
+
+ mergeProps(d.adj||{});syncOrders()}
+function syncOrders(){const dn={};props.forEach(p=>{if(p.status==="done")dn[p.id]=1});orders.forEach(o=>{if(o.status==="pending"&&dn[o.prop])o.status="done"});txs.forEach(t=>{if(t.type==="buy"&&t.status==="pending"&&dn[t.prop])t.status="done"})}
+function cleanState(){const d=JSON.parse(SEED);d.adj={};
+ d.a.orders.forEach(o=>{if(o.status==="pending"){const sp=SEEDP.find(x=>x.id===o.prop);if(sp&&sp.status==="open"){d.adj[o.prop]={sold:-o.qty,exited:0,escrow:-Math.round(o.qty*sp.price/sp.shares)}}}});
  d.a.orders=[];d.a.txs=[];d.a.notes=[];d.a.threads=[];d.a.exits=[];d.a.ledger=[];
  d.a.listings=d.a.listings.filter(l=>!l.mine);
  d.n.wallet=0;d.n.salesBal=0;d.n.refundBal=0;d.n.nextTh=1;d.n.nextN=1;d.n.nextO=1;d.n.nextT=1;d.n.nextLg=1;return d}
@@ -807,6 +826,7 @@ async function loadAll(starter){
  const prof=(pr.ok&&pr.j&&pr.j[0])||{full_name:"",phone:"",email:sess.email,status:"pending"};if(!prof.email)prof.email=sess.email;
  const st=await sb("/rest/v1/user_state?select=data&user_id=eq."+sess.uid);
  if(!st.ok)return false;
+ await loadShared();
  let d=st.j&&st.j[0]&&st.j[0].data;
  if(!d||!d.a){d=starter?JSON.parse(SEED):cleanState()}
  applyState(d);bindAcct(prof);lastJ=JSON.stringify(snapState());
@@ -880,7 +900,8 @@ async function refreshProfile(){if(!authed||!(await fresh()))return;const pr=awa
  const p=pr.ok&&pr.j&&pr.j[0];if(!p)return;const a=myAcct(),was=a.status;bindAcct(p);
  if(a.status!==was){toast(a.status==="active"?"تمت الموافقة على حسابك 🎉":"تغيّرت حالة حسابك");render()}else toast("لا تغيير في حالة حسابك بعد")}
 function needActive(){const a=myAcct();if(a&&a.status==="active")return true;toast(a&&a.status==="rejected"?"تم رفض حسابك من الإدارة":"حسابك قيد مراجعة الإدارة، سيُفعَّل بعد الموافقة");return false}
-try{document.addEventListener("visibilitychange",()=>{if(!document.hidden&&authed&&myAcct()&&myAcct().status==="pending")refreshProfile()})}catch(e){}
+async function refreshShared(){if(!authed||!(await fresh()))return;const adj=calcAdj();await loadShared();mergeProps(adj);syncOrders();render()}
+try{document.addEventListener("visibilitychange",()=>{if(document.hidden||!authed)return;if(myAcct()&&myAcct().status==="pending")refreshProfile();refreshShared()})}catch(e){}
 async function boot(){sess=ssGet();if(!sess||!sess.refresh_token||!sess.uid){render();return}
  booting=true;render();
  if(!(await fresh())){sess=null;ssSet(null);booting=false;render();return}
