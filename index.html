@@ -797,7 +797,8 @@ function errTxt(r){const m=String((r.j&&(r.j.msg||r.j.error_description||r.j.mes
  if(m.includes("email not confirmed"))return "يجب تفعيل البريد الإلكتروني أولاً (افتح رسالة التفعيل).";
  if(m.includes("rate")||r.status===429)return "محاولات كثيرة، انتظر قليلاً ثم أعد المحاولة.";
  if(m.includes("password"))return "الرمز السري غير مقبول.";
- if(m.includes("email"))return "البريد الإلكتروني غير صالح.";
+ if(m.includes("disabled"))return "التسجيل بالبريد متوقف في إعدادات Supabase (فعّل مزوّد Email).";
+ if(m.includes("invalid")&&m.includes("email"))return "البريد الإلكتروني غير صالح.";
  return "حدث خطأ ("+r.status+"). حاول مجدداً."}
 function bindAcct(prof){const a=accounts[0];accounts.forEach(x=>{x.mine=false});
  a.mine=true;a.pw="";a.name=prof.full_name||"مستخدم";a.phone=prof.phone||"";a.email=prof.email||sess.email||"";a.status="active";a.accNo="1000-"+String(sess.uid||"").slice(0,4).toUpperCase()}
