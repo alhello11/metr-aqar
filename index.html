@@ -173,7 +173,7 @@ function mineView(){
  h+=exitBoxes();
  orders.forEach(o=>{const p=P(o.prop);
   const prof=o.status==="exited"?"أُخرجت من ملكية الشركة بسند تسجيل مستقل رقم <b dir=\"ltr\">"+esc(exitDeed(o.prop))+"</b>":o.status==="done"?(p.rent?`ربحك الشهري: <b>${fmt(o.qty*p.rent*(1-FEE)/p.shares)}</b>`:"العقار غير مؤجر حالياً"):"تبدأ الأرباح بعد إنجاز الطلب";
-  h+=`<div class="c"><div class="r"><h3>${esc(p.name)}</h3>${badge(OS[o.status])}</div><div class="r m"><span>طلب رقم ${o.id} · ${o.qty} م²</span><span>نسبتك ${(o.qty/p.shares*100).toFixed(1)}%</span></div><div class="m">سعر شرائك للمتر ${fmt(o.buy)} · سعره الآن ${fmt(p.price/p.shares)}</div><div class="m">قيمة الأمتار: ${fmt(o.qty*p.price/p.shares)} ${pnlHtml(o.qty*(p.price/p.shares-o.buy),o.qty*o.buy)}</div><div class="m">${prof}</div>${o.status==="pending"?`<div class="m" style="margin-top:4px">بانتظار نقل العقار باسم الشركة${p.status==="full"?" – أُنجز "+stp(p).filter(Boolean).length+" من "+ST.length+" خطوات":""}.</div>${ordAct(o)}`:(ownedDone(p.id)-listedMine(p.id)>0?`<button class="b" style="margin-top:8px" onclick="jumpSell(${p.id})">بيع أمتاري في هذا العقار</button>`:"")}</div>`});
+  h+=`<div class="c"><div class="r"><h3>${esc(p.name)}</h3>${badge(OS[o.status])}${o.paid&&o.status==="pending"?badge(["تم تأكيد الدفع","ok"]):""}</div><div class="r m"><span>طلب رقم ${o.id} · ${o.qty} م²</span><span>نسبتك ${(o.qty/p.shares*100).toFixed(1)}%</span></div><div class="m">سعر شرائك للمتر ${fmt(o.buy)} · سعره الآن ${fmt(p.price/p.shares)}</div><div class="m">قيمة الأمتار: ${fmt(o.qty*p.price/p.shares)} ${pnlHtml(o.qty*(p.price/p.shares-o.buy),o.qty*o.buy)}</div><div class="m">${prof}</div>${o.status==="pending"?`<div class="m" style="margin-top:4px">بانتظار نقل العقار باسم الشركة${p.status==="full"?" – أُنجز "+stp(p).filter(Boolean).length+" من "+ST.length+" خطوات":""}.</div>${ordAct(o)}`:(ownedDone(p.id)-listedMine(p.id)>0?`<button class="b" style="margin-top:8px" onclick="jumpSell(${p.id})">بيع أمتاري في هذا العقار</button>`:"")}</div>`});
  return h+sellBox()}
 function adminView(){
  const full=props.filter(p=>p.status==="full").length,pend=orders.filter(o=>o.status==="pending").length;
@@ -770,8 +770,8 @@ function addProp(){const g=i=>document.getElementById(i).value.trim();
 /* ====== Supabase cloud layer ====== */
 const SB_URL="https://dbrfpzxmlypqjgvyvvfd.supabase.co",SB_KEY="sb_publishable_VA2pzGacAjeeIk2Yn1RySw_Jj8ZemB0";
 let authed=false,authMode="login",sess=null,saveT=0,lastJ="",booting=false,authMsg="",authBusy=false;
-const SEEDP=JSON.parse(JSON.stringify(props));let SHARED=null,BASE={};
-function snapState(){return {v:2,a:{orders,listings,txs,notes,threads,exits,requests,ledger},adj:calcAdj(),n:{wallet,salesBal,refundBal,nextLg,nextX,nextTh,nextR,nextO,nextT,nextL,nextP,nextN}}}
+const SEEDP=JSON.parse(JSON.stringify(props));let SHARED=null,BASE={},decId=0;
+function snapState(){return {v:2,decId:decId,a:{orders,listings,txs,notes,threads,exits,requests,ledger},adj:calcAdj(),n:{wallet,salesBal,refundBal,nextLg,nextX,nextTh,nextR,nextO,nextT,nextL,nextP,nextN}}}
 const SEED=JSON.stringify(snapState());
 function calcAdj(){const adj={};props.forEach(p=>{const b=BASE[p.id];if(!b)return;const ds=p.sold-b.sold,de=(p.exited||0)-(b.exited||0),dq=(p.escrow||0)-(b.escrow||0);if(ds||de||dq)adj[p.id]={sold:ds,exited:de,escrow:dq}});return adj}
 function mergeProps(adj){const src=(SHARED&&SHARED.length)?SHARED:SEEDP;props.length=0;BASE={};adj=adj||{};
@@ -785,6 +785,19 @@ function applySettings(rows){const m={};(rows||[]).forEach(r=>{m[r.key]=r.value}
  if(f){const n=(k,lo,hi)=>typeof f[k]==="number"&&f[k]>=lo&&f[k]<=hi;
   if(n("FEE",0,.5))FEE=f.FEE;if(n("SALE_FEE",0,.2))SALE_FEE=f.SALE_FEE;if(n("TFEE",0,.2))TFEE=f.TFEE;if(n("SFEE",0,.1))SFEE=f.SFEE;if(n("BUY_FEE",0,.1))BUY_FEE=f.BUY_FEE;if(n("EXFEE",0,.1))EXFEE=f.EXFEE;if(n("PBAND",0,.9))PBAND=f.PBAND;if(n("MINPART",1,100000))MINPART=f.MINPART}
  if(Array.isArray(m.pm)){m.pm.forEach(x=>{const q=PM.find(z=>z.n===x.n);if(q)q.on=!!x.on})}}
+
+function applyDec(rows){let ch=false;(rows||[]).slice().sort((a,b)=>a.id-b.id).forEach(r=>{if(r.id<=decId)return;decId=r.id;ch=true;const d=r.data||{};
+ if(r.kind==="order"){const o=orders.find(x=>x.id===r.ref);if(!o||o.status!=="pending")return;const p=props.find(x=>x.id===o.prop);if(!p)return;
+  if(d.act==="confirm"){o.paid=true;notify("تم تأكيد استلام دفعتك لطلبك في «"+p.name+"» ("+o.qty+" م²).",o.prop)}
+  else if(d.act==="reject"){const t=txs.find(z=>z.id===o.tid),amt=o.qty*o.buy,fee=t?t.fee:0;
+   if(p.status!=="done"){p.sold=Math.max(0,p.sold-o.qty);p.escrow=Math.max(0,(p.escrow||0)-amt);if(p.status==="full"&&p.sold<p.shares)p.status="open"}
+   refundBal+=amt+fee;if(t)t.status="refunded";if(fee>0)ledger.push({id:nextLg++,type:"refund",prop:o.prop,amount:-fee,date:today()});
+   txs.push({id:nextT++,type:"refund",prop:o.prop,qty:o.qty,price:o.buy,fee:0,kept:0,method:"العوائد",date:today(),status:"done",why:"رفضت الإدارة طلبك"+(d.reason?": "+d.reason:"")});
+   orders.splice(orders.indexOf(o),1);notify("رفضت الإدارة طلبك في «"+p.name+"» وأُعيد "+fmt(amt+fee)+" كاملاً إلى عوائدك."+(d.reason?" السبب: "+d.reason:""),o.prop)}}
+ else if(r.kind==="request"){const q=requests.find(x=>x.id===r.ref&&x.mine);if(!q||q.status!=="pending")return;
+  if(d.status==="approved"){q.status="approved";q.propId=d.propId;notify("تمت الموافقة على عقارك «"+q.name+"» ونُشر في قائمة العقارات.",d.propId)}
+  else if(d.status==="rejected"){q.status="rejected";q.reason=d.reason||"";notify("رُفض طلب نشر «"+q.name+"». السبب: "+q.reason,0)}}});return ch}
+async function loadDec(){const r=await sb("/rest/v1/admin_decisions?select=id,kind,ref,data&user_id=eq."+sess.uid+"&id=gt."+decId+"&order=id");return (r.ok&&Array.isArray(r.j))?applyDec(r.j):false}
 async function loadShared(){const a=await sb("/rest/v1/shared_props?select=id,data&order=id");const b=await sb("/rest/v1/app_settings?select=key,value");
  if(a.ok&&Array.isArray(a.j)&&a.j.length)SHARED=a.j.map(r=>r.data);
  if(b.ok)applySettings(b.j);return a.ok}
@@ -792,9 +805,11 @@ function applyState(d){const A={orders,listings,txs,notes,threads,exits,requests
  for(const k in A){const src=(d.a&&d.a[k])||[];A[k].length=0;JSON.parse(JSON.stringify(src)).forEach(x=>A[k].push(x))}
  const n=d.n||{};wallet=n.wallet||0;salesBal=n.salesBal||0;refundBal=n.refundBal||0;nextLg=n.nextLg||1;nextX=n.nextX||1;nextTh=n.nextTh||1;nextR=n.nextR||2;nextO=n.nextO||1;nextT=n.nextT||1;nextL=n.nextL||6;nextP=Math.max(n.nextP||8,nextP);nextN=n.nextN||1;
 
- mergeProps(d.adj||{});syncOrders()}
+
+ decId=d.decId||0;mergeProps(d.adj||{});syncOrders()}
 function syncOrders(){const dn={};props.forEach(p=>{if(p.status==="done")dn[p.id]=1});orders.forEach(o=>{if(o.status==="pending"&&dn[o.prop])o.status="done"});txs.forEach(t=>{if(t.type==="buy"&&t.status==="pending"&&dn[t.prop])t.status="done"})}
-function cleanState(){const d=JSON.parse(SEED);d.adj={};
+function starterState(){const d=JSON.parse(SEED);d.decId=0;d.a.ledger=d.a.ledger.filter(e=>e.type==="broker");return d}
+function cleanState(){const d=JSON.parse(SEED);d.adj={};d.decId=0;
  d.a.orders.forEach(o=>{if(o.status==="pending"){const sp=SEEDP.find(x=>x.id===o.prop);if(sp&&sp.status==="open"){d.adj[o.prop]={sold:-o.qty,exited:0,escrow:-Math.round(o.qty*sp.price/sp.shares)}}}});
  d.a.orders=[];d.a.txs=[];d.a.notes=[];d.a.threads=[];d.a.exits=[];d.a.ledger=[];
  d.a.listings=d.a.listings.filter(l=>!l.mine);
@@ -828,8 +843,8 @@ async function loadAll(starter){
  if(!st.ok)return false;
  await loadShared();
  let d=st.j&&st.j[0]&&st.j[0].data;
- if(!d||!d.a){d=starter?JSON.parse(SEED):cleanState()}
- applyState(d);bindAcct(prof);lastJ=JSON.stringify(snapState());
+ if(!d||!d.a){d=starter?starterState():cleanState()}
+ applyState(d);lastJ=JSON.stringify(snapState());await loadDec();bindAcct(prof);
  if(!(st.j&&st.j[0]&&st.j[0].data&&st.j[0].data.a)){await saveNow(true)}
  return true}
 async function saveNow(force){if(!authed&&!force)return;if(!(await fresh()))return;const j=JSON.stringify(snapState());if(j===lastJ&&!force)return;
@@ -900,7 +915,7 @@ async function refreshProfile(){if(!authed||!(await fresh()))return;const pr=awa
  const p=pr.ok&&pr.j&&pr.j[0];if(!p)return;const a=myAcct(),was=a.status;bindAcct(p);
  if(a.status!==was){toast(a.status==="active"?"تمت الموافقة على حسابك 🎉":"تغيّرت حالة حسابك");render()}else toast("لا تغيير في حالة حسابك بعد")}
 function needActive(){const a=myAcct();if(a&&a.status==="active")return true;toast(a&&a.status==="rejected"?"تم رفض حسابك من الإدارة":"حسابك قيد مراجعة الإدارة، سيُفعَّل بعد الموافقة");return false}
-async function refreshShared(){if(!authed||!(await fresh()))return;const adj=calcAdj();await loadShared();mergeProps(adj);syncOrders();render()}
+async function refreshShared(){if(!authed||!(await fresh()))return;const adj=calcAdj();await loadShared();mergeProps(adj);syncOrders();await loadDec();render()}
 try{document.addEventListener("visibilitychange",()=>{if(document.hidden||!authed)return;if(myAcct()&&myAcct().status==="pending")refreshProfile();refreshShared()})}catch(e){}
 async function boot(){sess=ssGet();if(!sess||!sess.refresh_token||!sess.uid){render();return}
  booting=true;render();

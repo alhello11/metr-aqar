@@ -19,7 +19,7 @@ button{font:inherit;border:1px solid #cfd8d5;background:#fff;border-radius:10px;
 button.p{background:#0f5c4a;color:#fff;border-color:#0f5c4a}
 button.d{background:#fff;color:#b3261e;border-color:#e8b4b0}
 button:disabled{opacity:.5}
-.tabs{display:flex;gap:8px;margin:10px 0}
+.tabs{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
 .tabs button.on{background:#0f5c4a;color:#fff;border-color:#0f5c4a}
 .bdg{padding:2px 10px;border-radius:99px;font-size:12px}
 .pe{background:#fff3cd;color:#6b5400}.ok{background:#d9f2e6;color:#0b5a3c}.rj{background:#fde0de;color:#8c1d18}
@@ -35,7 +35,7 @@ td,th{padding:6px 8px;border-bottom:1px solid #e6ebe9;text-align:right}
 </div>
 <script>
 var SB_URL="https://dbrfpzxmlypqjgvyvvfd.supabase.co",SB_KEY="sb_publishable_VA2pzGacAjeeIk2Yn1RySw_Jj8ZemB0";
-var sess=null,tab="acc",profiles=[],states=[],busy=false,msg="",flt="pending",sprops=[],settings={},editId=null,perr="",GOV=["بغداد","نينوى","البصرة","ذي قار","الأنبار","ديالى","دهوك","أربيل","السليمانية","كركوك","صلاح الدين","النجف","كربلاء","بابل","واسط","ميسان","المثنى","القادسية","حلبجة"],TYN={r:"سكني",a:"شقة",c:"تجاري",l:"عرصة"},STN={open:"مفتوح للشراء",full:"مكتمل بانتظار التسجيل",done:"مسجّل باسم الشركة"};
+var sess=null,tab="acc",profiles=[],states=[],busy=false,msg="",flt="pending",sprops=[],settings={},decs=[],aledger=[],ordF="pending",ORD=[],REQ=[],reqF="pending",RT={refund:"دلالية مستردة",broker:"دلالية المشتري",sale:"عمولة بيع العقار",transfer:"رسوم نقل الملكية",rent:"عمولة إدارة الإيجار",market:"عمولة السوق",exit:"رسوم إخراج الأمتار"},editId=null,perr="",GOV=["بغداد","نينوى","البصرة","ذي قار","الأنبار","ديالى","دهوك","أربيل","السليمانية","كركوك","صلاح الدين","النجف","كربلاء","بابل","واسط","ميسان","المثنى","القادسية","حلبجة"],TYN={r:"سكني",a:"شقة",c:"تجاري",l:"عرصة"},STN={open:"مفتوح للشراء",full:"مكتمل بانتظار التسجيل",done:"مسجّل باسم الشركة"};
 function esc(x){return String(x==null?"":x).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function fmt(n){return Number(n||0).toLocaleString("en-US")}
 function ssGet(){try{return JSON.parse(localStorage.getItem("mq_admin")||"null")}catch(e){return null}}
@@ -59,15 +59,17 @@ async function enter(){var me=await sb("/rest/v1/profiles?select=is_admin,full_n
 async function loadData(){var a=await sb("/rest/v1/profiles?select=id,full_name,phone,email,status,is_admin,created_at&order=created_at.desc");profiles=(a.ok&&a.j)||[];
  var b=await sb("/rest/v1/user_state?select=user_id,data,updated_at");states=(b.ok&&b.j)||[];
  var c=await sb("/rest/v1/shared_props?select=id,data&order=id");sprops=(c.ok&&c.j)?c.j.map(function(r){return r.data}):[];
- var d=await sb("/rest/v1/app_settings?select=key,value");settings={};if(d.ok&&d.j)d.j.forEach(function(r){settings[r.key]=r.value})}
+ var d=await sb("/rest/v1/app_settings?select=key,value");settings={};if(d.ok&&d.j)d.j.forEach(function(r){settings[r.key]=r.value});
+ var e=await sb("/rest/v1/admin_decisions?select=id,user_id,kind,ref,data,created_at&order=id.desc&limit=2000");decs=(e.ok&&e.j)||[];
+ var f=await sb("/rest/v1/admin_ledger?select=id,type,prop,amount,date,note&order=date.desc&limit=2000");aledger=(f.ok&&f.j)||[]}
 function stOf(id){for(var i=0;i<states.length;i++)if(states[i].user_id===id)return states[i];return null}
 function badge(s){return s==="approved"?'<span class="bdg ok">مفعّل</span>':s==="rejected"?'<span class="bdg rj">مرفوض</span>':'<span class="bdg pe">قيد المراجعة</span>'}
 function draw(){var app=document.getElementById("app"),out=document.getElementById("out");
  if(!sess){out.style.display="none";app.innerHTML=loginHtml();return}
  out.style.display="";
  var np=profiles.filter(function(p){return p.status==="pending"}).length;
- var h='<div class="tabs"><button class="'+(tab==="acc"?"on":"")+'" onclick="setTab(\'acc\')">الحسابات'+(np?" ("+np+")":"")+'</button><button class="'+(tab==="props"?"on":"")+'" onclick="setTab(\'props\')">العقارات</button><button class="'+(tab==="fees"?"on":"")+'" onclick="setTab(\'fees\')">العمولات والدفع</button><button class="'+(tab==="act"?"on":"")+'" onclick="setTab(\'act\')">نشاط المستخدمين</button><button onclick="reload()">تحديث ↻</button></div>';
- h+=tab==="acc"?accHtml():tab==="props"?propsHtml():tab==="fees"?feesHtml():actHtml();app.innerHTML=h}
+ var h='<div class="tabs"><button class="'+(tab==="acc"?"on":"")+'" onclick="setTab(\'acc\')">الحسابات'+(np?" ("+np+")":"")+'</button><button class="'+(tab==="ord"?"on":"")+'" onclick="setTab(\'ord\')">طلبات الشراء'+(nOrd()?" ("+nOrd()+")":"")+'</button><button class="'+(tab==="req"?"on":"")+'" onclick="setTab(\'req\')">طلبات النشر'+(nReq()?" ("+nReq()+")":"")+'</button><button class="'+(tab==="rev"?"on":"")+'" onclick="setTab(\'rev\')">الأرباح</button><button class="'+(tab==="props"?"on":"")+'" onclick="setTab(\'props\')">العقارات</button><button class="'+(tab==="fees"?"on":"")+'" onclick="setTab(\'fees\')">العمولات والدفع</button><button class="'+(tab==="act"?"on":"")+'" onclick="setTab(\'act\')">نشاط المستخدمين</button><button onclick="reload()">تحديث ↻</button></div>';
+ h+=tab==="acc"?accHtml():tab==="ord"?ordHtml():tab==="req"?reqHtml():tab==="rev"?revHtml():tab==="props"?propsHtml():tab==="fees"?feesHtml():actHtml();app.innerHTML=h}
 function setTab(t){tab=t;editId=null;perr="";draw()}
 async function reload(){if(!(await fresh())){logout();return}await loadData();draw()}
 function accHtml(){var h='<div class="c"><div class="r"><b>طلبات الحسابات</b><span><select id="f" onchange="flt=this.value;draw()"><option value="pending"'+(flt==="pending"?" selected":"")+'>قيد المراجعة</option><option value="approved"'+(flt==="approved"?" selected":"")+'>المفعّلة</option><option value="rejected"'+(flt==="rejected"?" selected":"")+'>المرفوضة</option><option value="all"'+(flt==="all"?" selected":"")+'>الكل</option></select></span></div></div>';
@@ -146,6 +148,73 @@ async function saveFees(){if(busy)return;var f={},er=document.getElementById("fe
  var r=await sb("/rest/v1/app_settings?on_conflict=key",{method:"POST",prefer:"resolution=merge-duplicates,return=minimal",body:[{key:"fees",value:f,updated_at:now},{key:"pm",value:pm,updated_at:now}]});
  busy=false;if(!r.ok){alert("تعذّر الحفظ ("+r.status+")");draw();return}
  await loadData();draw();alert("تم الحفظ")}
+
+function uname(id){for(var i=0;i<profiles.length;i++)if(profiles[i].id===id)return profiles[i].full_name||profiles[i].email;return "مستخدم"}
+function pname(id){for(var i=0;i<sprops.length;i++)if(sprops[i].id===id)return sprops[i].name;return "عقار "+id}
+function lastDec(uid,kind,ref){for(var i=0;i<decs.length;i++){var d=decs[i];if(d.user_id===uid&&d.kind===kind&&d.ref===ref)return d}return null}
+function collectOrders(){var out=[];states.forEach(function(s){var a=s.data&&s.data.a;if(!a)return;var tx=a.txs||[];(a.orders||[]).forEach(function(o){var t=null;for(var i=0;i<tx.length;i++)if(tx[i].id===o.tid)t=tx[i];
+  var dc=lastDec(s.user_id,"order",o.id),st="pending";if(dc&&dc.data&&dc.data.act==="reject")st="rejected";else if(dc&&dc.data&&dc.data.act==="confirm")st="confirmed";else if(o.paid)st="confirmed";
+  if(o.status==="done"||o.status==="exited"||o.status==="refunded")st=o.status;
+  out.push({uid:s.user_id,o:o,t:t,st:st})})});out.sort(function(x,y){return (y.o.at||0)-(x.o.at||0)});return out}
+function nOrd(){return collectOrders().filter(function(x){return x.st==="pending"}).length}
+function ordHtml(){var all=collectOrders(),l=all.filter(function(x){return ordF==="all"||x.st===ordF});ORD=l;
+ var h='<div class="c"><div class="r"><b>طلبات الشراء</b><select onchange="ordF=this.value;draw()"><option value="pending"'+(ordF==="pending"?" selected":"")+'>بانتظار التأكيد</option><option value="confirmed"'+(ordF==="confirmed"?" selected":"")+'>مؤكَّدة</option><option value="rejected"'+(ordF==="rejected"?" selected":"")+'>مرفوضة</option><option value="all"'+(ordF==="all"?" selected":"")+'>الكل</option></select></div><div class="m">«تأكيد» يعني استلمت دفعة المشتري. تنتقل الملكية إلى «منجز» عند تسجيل العقار باسم الشركة. «الرفض» يعيد للمشتري المبلغ كاملاً مع الدلالية.</div></div>';
+ if(!l.length)h+='<div class="c m">لا توجد طلبات في هذه القائمة.</div>';
+ l.forEach(function(x,i){var o=x.o,amt=o.qty*o.buy,fee=x.t?x.t.fee:0,stt={pending:["قيد المراجعة","pe"],confirmed:["تم تأكيد الدفع","ok"],rejected:["مرفوض","rj"],done:["منجز","ok"],exited:["أُخرج","ok"],refunded:["مُسترد","rj"]}[x.st]||["","pe"];
+  h+='<div class="c"><div class="r"><b>'+esc(pname(o.prop))+'</b><span class="bdg '+stt[1]+'">'+stt[0]+'</span></div><div class="m">المشتري: <b>'+esc(uname(x.uid))+'</b> · طلب رقم '+esc(o.id)+'</div><div class="r" style="margin-top:6px"><span>'+esc(o.qty)+' م² × '+fmt(o.buy)+'</span><span>الثمن: <b>'+fmt(amt)+'</b></span><span>الدلالية: <b>'+fmt(fee)+'</b></span><span>الدفع: '+esc(x.t?x.t.method:"-")+'</span></div>';
+  if(x.st==="pending"){h+='<div class="r" style="margin-top:8px"><input id="orj'+i+'" placeholder="سبب الرفض (إن رفضت)" style="flex:1;min-width:160px"><button class="p" onclick="ordAct('+i+',\'confirm\')">تأكيد استلام الدفع</button><button class="d" onclick="ordAct('+i+',\'reject\')">رفض</button></div>'}
+  h+='</div>'});return h}
+async function addDec(uid,kind,ref,data){var r=await sb("/rest/v1/admin_decisions",{method:"POST",prefer:"return=minimal",body:[{user_id:uid,kind:kind,ref:ref,data:data}]});return r.ok}
+async function ordAct(i,act){var x=ORD[i];if(!x||busy)return;var reason=(document.getElementById("orj"+i)||{}).value||"";reason=reason.trim();
+ if(act==="reject"&&!reason){alert("اكتب سبب الرفض.");return}
+ if(lastDec(x.uid,"order",x.o.id)){alert("سبق اتخاذ قرار على هذا الطلب.");return}
+ if(!(await fresh())){logout();return}busy=true;
+ var ok=await addDec(x.uid,"order",x.o.id,act==="reject"?{act:"reject",reason:reason}:{act:"confirm"});busy=false;
+ if(!ok){alert("تعذّر تنفيذ الإجراء.");return}await loadData();draw()}
+function collectReqs(){var out=[];states.forEach(function(s){var a=s.data&&s.data.a;if(!a)return;(a.requests||[]).forEach(function(r){if(!r.mine)return;var dc=lastDec(s.user_id,"request",r.id),st=r.status;if(dc&&dc.data&&dc.data.status)st=dc.data.status;out.push({uid:s.user_id,r:r,st:st,dc:dc})})});return out}
+function nReq(){return collectReqs().filter(function(x){return x.st==="pending"}).length}
+function imgOk(u){return typeof u==="string"&&u.indexOf("data:image/")===0}
+function reqHtml(){var all=collectReqs(),l=all.filter(function(x){return reqF==="all"||x.st===reqF});REQ=l;
+ var h='<div class="c"><div class="r"><b>طلبات نشر العقارات</b><select onchange="reqF=this.value;draw()"><option value="pending"'+(reqF==="pending"?" selected":"")+'>قيد المراجعة</option><option value="approved"'+(reqF==="approved"?" selected":"")+'>المقبولة</option><option value="rejected"'+(reqF==="rejected"?" selected":"")+'>المرفوضة</option><option value="all"'+(reqF==="all"?" selected":"")+'>الكل</option></select></div></div>';
+ if(!l.length)h+='<div class="c m">لا توجد طلبات في هذه القائمة.</div>';
+ l.forEach(function(x,i){var r=x.r,off=r.partial?r.offered:r.size,val=Math.round(r.price*off/r.size),stt={pending:["قيد المراجعة","pe"],approved:["مقبول","ok"],rejected:["مرفوض","rj"]}[x.st]||["","pe"];
+  h+='<div class="c"><div class="r"><b>'+esc(r.name)+'</b><span class="bdg '+stt[1]+'">'+stt[0]+'</span></div><div class="m">المالك: <b>'+esc(r.owner)+'</b> · '+esc(r.phone)+' · حساب: '+esc(uname(x.uid))+'</div><div class="m">'+esc(r.city)+' · '+esc(r.area)+' · '+esc(TYN[r.type]||r.type)+' · قطعة '+esc(r.plot)+' · الشارع '+esc(r.street||0)+' م</div>'
+  +'<div class="r" style="margin-top:6px"><span>المساحة: <b>'+esc(r.size)+'</b> م²</span><span>'+(r.partial?'بيع جزئي: <b>'+esc(r.offered)+'</b> م²':'بيع كامل')+'</span><span>السعر الكلي: <b>'+fmt(r.price)+'</b></span><span>الإيجار: <b>'+fmt(r.rent)+'</b></span></div>'
+  +'<div class="m" style="margin-top:4px">قيمة الجزء المعروض: <b>'+fmt(val)+'</b> د.ع · تاريخ الطلب: '+esc(r.date)+'</div>';
+  var im="";(r.photos||[]).slice(0,4).forEach(function(u){if(imgOk(u))im+='<img src="'+esc(u)+'" style="height:70px;border-radius:8px;margin:4px 0 0 6px">'});if(imgOk(r.deed))im+='<a href="'+esc(r.deed)+'" target="_blank" rel="noopener" style="display:inline-block;margin:4px 0 0 6px"><img src="'+esc(r.deed)+'" style="height:70px;border-radius:8px;border:2px solid #0f5c4a" title="صورة السند"></a>';
+  if(im)h+='<div>'+im+'</div>';
+  if(x.st==="rejected"&&(r.reason||(x.dc&&x.dc.data&&x.dc.data.reason)))h+='<div class="m">سبب الرفض: '+esc(r.reason||x.dc.data.reason)+'</div>';
+  if(x.st==="pending")h+='<div class="r" style="margin-top:8px"><input id="rrj'+i+'" placeholder="سبب الرفض (إن رفضت)" style="flex:1;min-width:160px"><button class="p" onclick="reqAct('+i+',\'approve\')">قبول ونشر</button><button class="d" onclick="reqAct('+i+',\'reject\')">رفض</button></div>';
+  h+='</div>'});return h}
+async function reqAct(i,act){var x=REQ[i];if(!x||busy)return;var r=x.r;
+ if(lastDec(x.uid,"request",r.id)){alert("سبق اتخاذ قرار على هذا الطلب.");return}
+ if(act==="reject"){var rs=((document.getElementById("rrj"+i)||{}).value||"").trim();if(!rs){alert("اكتب سبب الرفض.");return}
+  if(!(await fresh())){logout();return}busy=true;var ok=await addDec(x.uid,"request",r.id,{status:"rejected",reason:rs});busy=false;if(!ok){alert("تعذّر تنفيذ الإجراء.");return}await loadData();draw();return}
+ var size=Math.floor(+r.size),off=r.partial?Math.floor(+r.offered):size;
+ if(!(size>=1)||!(off>=1)||off>size||!(+r.price>0)){alert("بيانات الطلب غير صالحة.");return}
+ if(!(await fresh())){logout();return}busy=true;
+ var ex=null;for(var k=0;k<sprops.length;k++)if(sprops[k].reqUser===x.uid&&sprops[k].reqId===r.id)ex=sprops[k];
+ var pid;
+ if(ex)pid=ex.id;else{pid=sprops.reduce(function(m,p){return Math.max(m,p.id)},0)+1;
+  var val=Math.round(r.price*off/size),rp=Math.round((+r.rent||0)*off/size);
+  var np={id:pid,name:r.name,city:r.city,area:r.area,plot:r.plot,x:r.x,y:r.y,price:val,shares:off,sold:0,rent:rp,hist:[0,0,0,0,0,rp],status:"open",photos:(r.photos||[]).filter(imgOk).slice(0,4),vhist:[null,null,null,null,null,val],partial:!!r.partial,totalSize:size,retained:size-off,collected:false,street:r.street||0,type:r.type||"r",regNo:"",regDate:"",deed:"",escrow:0,payout:null,co:false,reqId:r.id,reqUser:x.uid,fees:r.fees||null};
+  var pr=await sb("/rest/v1/shared_props",{method:"POST",prefer:"return=minimal",body:[{id:pid,data:np,updated_at:new Date().toISOString()}]});
+  if(!pr.ok){busy=false;alert("تعذّر نشر العقار ("+pr.status+").");return}}
+ var ok2=await addDec(x.uid,"request",r.id,{status:"approved",propId:pid});busy=false;
+ if(!ok2){alert("نُشر العقار لكن تعذّر إبلاغ المالك. أعد الضغط على «قبول» لإكمال الإبلاغ.");await loadData();draw();return}
+ await loadData();draw()}
+function revHtml(){var ent=[];aledger.forEach(function(e){ent.push({type:e.type,prop:e.prop,amount:+e.amount,date:String(e.date).slice(0,10),src:"admin"})});
+ var UT={broker:1,refund:1,market:1,exit:1};
+ states.forEach(function(s){var a=s.data&&s.data.a;if(!a)return;(a.ledger||[]).forEach(function(e){if(UT[e.type])ent.push({type:e.type,prop:e.prop,amount:+e.amount,date:String(e.date||"").slice(0,10),src:"user"})})});
+ var total=0,mo=0,cm=new Date().toISOString().slice(0,7),byT={},byP={};
+ ent.forEach(function(e){total+=e.amount;if(e.date.slice(0,7)===cm)mo+=e.amount;byT[e.type]=(byT[e.type]||0)+e.amount;byP[e.prop]=(byP[e.prop]||0)+e.amount});
+ var f=settings.fees||{},exp=0;sprops.forEach(function(p){if(p.status==="open"||p.status==="full")exp+=p.price*((f.SALE_FEE||0)+(f.TFEE||0))});
+ var h='<div class="c"><div class="m">أرباح الإدارة من العمولات والرسوم</div><div style="font-size:26px;font-weight:700;margin:4px 0;color:#0f5c4a">'+fmt(Math.round(total))+' <span style="font-size:14px">د.ع</span></div><div class="m">هذا الشهر: <b>'+fmt(Math.round(mo))+'</b></div><div style="margin-top:10px">';
+ Object.keys(RT).forEach(function(k){var v=byT[k]||0;h+='<div class="r" style="margin:4px 0"><span>'+esc(RT[k])+' <span class="m">('+(total?Math.round(v/total*100):0)+'%)</span></span><b>'+fmt(Math.round(v))+'</b></div>'});
+ h+='</div><div class="m" style="margin-top:10px">أرباح متوقعة عند اكتمال العقارات المفتوحة (بيع + نقل): <b>'+fmt(Math.round(exp))+'</b></div></div>';
+ h+='<div class="c"><b>الأرباح حسب العقار</b>';var ks=Object.keys(byP).sort(function(a,b){return byP[b]-byP[a]});
+ if(!ks.length)h+='<div class="m">لا توجد أرباح بعد.</div>';ks.forEach(function(k){h+='<div class="r" style="margin:4px 0"><span>'+esc(pname(+k))+'</span><b>'+fmt(Math.round(byP[k]))+'</b></div>'});h+='</div>';
+ h+='<div class="c m">تُحسب من دلالية المشترين والسوق ورسوم الإخراج التي تحدث داخل التطبيق، ومن سجل الإدارة (عمولات البيع والنقل والإيجار). عمولات البيع والنقل تُسجَّل عند إتمام نقل الملكية، وهذه الخطوة تأتي في التحديث القادم.</div>';return h}
 function logout(){sess=null;ssSet(null);profiles=[];states=[];msg="";draw()}
 (async function(){sess=ssGet();if(!sess||!sess.refresh_token||!sess.uid){sess=null;draw();return}
  document.getElementById("app").innerHTML='<div class="c m">جارٍ التحميل…</div>';
