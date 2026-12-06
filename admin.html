@@ -35,7 +35,7 @@ td,th{padding:6px 8px;border-bottom:1px solid #e6ebe9;text-align:right}
 </div>
 <script>
 var SB_URL="https://dbrfpzxmlypqjgvyvvfd.supabase.co",SB_KEY="sb_publishable_VA2pzGacAjeeIk2Yn1RySw_Jj8ZemB0";
-var sess=null,tab="acc",profiles=[],states=[],busy=false,msg="",flt="pending",sprops=[],settings={},decs=[],aledger=[],ordF="pending",ORD=[],REQ=[],reqF="pending",RT={refund:"دلالية مستردة",broker:"دلالية المشتري",sale:"عمولة بيع العقار",transfer:"رسوم نقل الملكية",rent:"عمولة إدارة الإيجار",market:"عمولة السوق",exit:"رسوم إخراج الأمتار"},editId=null,perr="",GOV=["بغداد","نينوى","البصرة","ذي قار","الأنبار","ديالى","دهوك","أربيل","السليمانية","كركوك","صلاح الدين","النجف","كربلاء","بابل","واسط","ميسان","المثنى","القادسية","حلبجة"],TYN={r:"سكني",a:"شقة",c:"تجاري",l:"عرصة"},STN={open:"مفتوح للشراء",full:"مكتمل بانتظار التسجيل",done:"مسجّل باسم الشركة"};
+var sess=null,tab="acc",profiles=[],states=[],busy=false,msg="",flt="pending",sprops=[],settings={},decs=[],aledger=[],ordF="pending",ORD=[],REQ=[],reqF="pending",RT={refund:"دلالية مستردة",broker:"دلالية المشتري",sale:"عمولة بيع العقار",transfer:"رسوم نقل الملكية",rent:"عمولة إدارة الإيجار",market:"عمولة السوق",exit:"رسوم إخراج الأمتار",wfee:"عمولة سحب الرصيد"},editId=null,perr="",GOV=["بغداد","نينوى","البصرة","ذي قار","الأنبار","ديالى","دهوك","أربيل","السليمانية","كركوك","صلاح الدين","النجف","كربلاء","بابل","واسط","ميسان","المثنى","القادسية","حلبجة"],TYN={r:"سكني",a:"شقة",c:"تجاري",l:"عرصة"},STN={open:"مفتوح للشراء",full:"مكتمل بانتظار التسجيل",done:"مسجّل باسم الشركة"};
 function esc(x){return String(x==null?"":x).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function fmt(n){return Number(n||0).toLocaleString("en-US")}
 function ssGet(){try{return JSON.parse(localStorage.getItem("mq_admin")||"null")}catch(e){return null}}
@@ -130,9 +130,9 @@ async function saveProp(){if(busy)return;var g=function(i){return document.getEl
  var r=await sb("/rest/v1/shared_props?on_conflict=id",{method:"POST",prefer:"resolution=merge-duplicates,return=minimal",body:[{id:id,data:d,updated_at:new Date().toISOString()}]});
  busy=false;if(!r.ok){perr="تعذّر الحفظ ("+r.status+").";draw();return}
  editId=null;perr="";await loadData();draw()}
-var FL=[["SALE_FEE","عمولة الشركة على بيع العقار (من المالك) %",20],["TFEE","رسوم النقل والتسجيل %",20],["FEE","عمولة إدارة الإيجار %",50],["SFEE","عمولة السوق الثانوي (من البائع) %",10],["BUY_FEE","دلالية الشراء (غير مستردة) %",10],["EXFEE","رسوم إخراج الأمتار %",10],["PBAND","نطاق السعر المسموح عن السعر التقديري ± % (0 = بلا حد)",90]];
+var FL=[["SALE_FEE","عمولة الشركة على بيع العقار (من المالك) %",20],["TFEE","رسوم النقل والتسجيل %",20],["FEE","عمولة إدارة الإيجار %",50],["SFEE","عمولة السوق الثانوي (من البائع) %",10],["BUY_FEE","دلالية الشراء (غير مستردة) %",10],["EXFEE","رسوم إخراج الأمتار %",10],["WFEE","عمولة سحب الرصيد (من المبلغ المسحوب) %",20],["PBAND","نطاق السعر المسموح عن السعر التقديري ± % (0 = بلا حد)",90]];
 function feesHtml(){var f=settings.fees||{},pm=settings.pm||[],h='<div class="c"><b>العمولات والرسوم</b><div class="m">تُطبَّق على التطبيق عند فتح المستخدمين له أو عودتهم إليه.</div>';
- FL.forEach(function(x){var v=f[x[0]];h+='<label>'+esc(x[1])+'</label><input id="f_'+x[0]+'" type="number" step="0.1" min="0" max="'+x[2]+'" value="'+(v==null?"":+(v*100).toFixed(2))+'">'});
+ FL.forEach(function(x){var v=f[x[0]];h+='<label>'+esc(x[1])+'</label><input id="f_'+x[0]+'" type="number" step="0.1" min="0" max="'+x[2]+'" value="'+(v==null?(x[0]==="WFEE"?2:""):+(v*100).toFixed(2))+'">'});
  h+='<label>الحد الأدنى لمساحة الجزء عند البيع الجزئي ولأمتار الإخراج (م²)</label><input id="f_MINPART" type="number" min="1" value="'+(f.MINPART==null?100:f.MINPART)+'">';
  h+='<div style="margin-top:12px"><b>وسائل الدفع</b></div>';
  pm.forEach(function(x,i){h+='<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pm_'+i+'" style="width:auto"'+(x.on?" checked":"")+'><span>'+esc(x.n)+'</span></label>'});
@@ -197,11 +197,11 @@ var WDL=[],wdF="pending";
 function collectWd(){var out=[];states.forEach(function(s){var a=s.data&&s.data.a;if(!a)return;(a.withdraws||[]).forEach(function(w){var dc=lastDec(s.user_id,"withdraw",w.id),st=w.status;if(dc&&dc.data){st=dc.data.act==="done"?"done":dc.data.act==="reject"?"rejected":st}out.push({uid:s.user_id,w:w,st:st,dc:dc})})});out.sort(function(a,b){return String(b.w.date).localeCompare(String(a.w.date))||b.w.id-a.w.id});return out}
 function nWd(){return collectWd().filter(function(x){return x.st==="pending"}).length}
 function wdHtml(){var all=collectWd(),l=all.filter(function(x){return wdF==="all"||x.st===wdF});WDL=l;
- var tot=0;l.forEach(function(x){if(x.st==="pending")tot+=x.w.amt});
+ var tot=0;l.forEach(function(x){if(x.st==="pending")tot+=x.w.amt-(x.w.fee||0)});
  var h='<div class="c"><div class="r"><b>طلبات سحب الرصيد</b><select onchange="wdF=this.value;draw()"><option value="pending"'+(wdF==="pending"?" selected":"")+'>قيد التنفيذ</option><option value="done"'+(wdF==="done"?" selected":"")+'>المحوَّلة</option><option value="rejected"'+(wdF==="rejected"?" selected":"")+'>المرفوضة</option><option value="all"'+(wdF==="all"?" selected":"")+'>الكل</option></select></div>'+(wdF==="pending"&&l.length?'<div class="m" style="margin-top:4px">مجموع المطلوب تحويله: <b>'+fmt(tot)+'</b> د.ع</div>':'')+'</div>';
  if(!l.length)h+='<div class="c m">لا توجد طلبات في هذه القائمة.</div>';
  l.forEach(function(x,i){var w=x.w,stt={pending:["قيد التنفيذ","pe"],done:["تم التحويل","ok"],rejected:["مرفوض","rj"]}[x.st]||["","pe"];
-  h+='<div class="c"><div class="r"><b>'+fmt(w.amt)+' د.ع</b><span class="bdg '+stt[1]+'">'+stt[0]+'</span></div><div class="m">الحساب: <b>'+esc(uname(x.uid))+'</b> · '+esc(w.date)+'</div><div class="m">وسيلة الاستلام: <b>'+esc(w.method)+'</b> · المستلم: <b dir="ltr">'+esc(w.acct)+'</b></div>';
+  h+='<div class="c"><div class="r"><b>'+fmt(w.amt)+' د.ع</b><span class="bdg '+stt[1]+'">'+stt[0]+'</span></div><div class="m">عمولة السحب: <b>'+fmt(w.fee||0)+'</b> · <b>المبلغ الصافي المطلوب تحويله: '+fmt(w.amt-(w.fee||0))+'</b> د.ع</div><div class="m">الحساب: <b>'+esc(uname(x.uid))+'</b> · '+esc(w.date)+'</div><div class="m">وسيلة الاستلام: <b>'+esc(w.method)+'</b> · المستلم: <b dir="ltr">'+esc(w.acct)+'</b></div>';
   if(x.st==="done"&&x.dc&&x.dc.data&&x.dc.data.ref)h+='<div class="m">مرجع التحويل: '+esc(x.dc.data.ref)+'</div>';
   if(x.st==="rejected"&&x.dc&&x.dc.data&&x.dc.data.reason)h+='<div class="m">سبب الرفض: '+esc(x.dc.data.reason)+'</div>';
   if(x.st==="pending")h+='<div class="r" style="margin-top:8px"><input id="wr'+i+'" placeholder="مرجع التحويل أو سبب الرفض" style="flex:1;min-width:160px"><button class="p" onclick="wdAct('+i+',\'done\')">تم التحويل</button><button class="d" onclick="wdAct('+i+',\'reject\')">رفض وإعادة المبلغ</button></div>';
@@ -209,7 +209,7 @@ function wdHtml(){var all=collectWd(),l=all.filter(function(x){return wdF==="all
 async function wdAct(i,act){var x=WDL[i];if(!x||busy)return;if(lastDec(x.uid,"withdraw",x.w.id)){alert("سبق اتخاذ قرار على هذا الطلب.");return}
  var t=((document.getElementById("wr"+i)||{}).value||"").trim();
  if(act==="reject"&&!t){alert("اكتب سبب الرفض.");return}
- if(act==="done"&&!confirm("تأكيد: حوّلت "+fmt(x.w.amt)+" د.ع فعلاً؟"))return;
+ if(act==="done"&&!confirm("تأكيد: حوّلت "+fmt(x.w.amt-(x.w.fee||0))+" د.ع (الصافي) فعلاً؟"))return;
  if(!(await fresh())){logout();return}busy=true;
  var ok=await addDec(x.uid,"withdraw",x.w.id,act==="done"?{act:"done",ref:t}:{act:"reject",reason:t});busy=false;
  if(!ok){alert("تعذّر تنفيذ الإجراء.");return}await loadData();draw()}

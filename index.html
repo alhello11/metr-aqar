@@ -74,7 +74,7 @@ const fmt=n=>Number(Math.round(n)).toLocaleString("ar-IQ")+" د.ع";
 const MN=["تموز","آب","أيلول","تشرين١","تشرين٢","كانون١"];
 const PS={open:["مفتوح للشراء","ok"],full:["اكتمل بيع الأمتار – بانتظار نقل الملكية","pe"],done:["تم نقل الملكية","ok"],cancelled:["ملغي – أُعيدت المبالغ","dn"]};
 const OS={pending:["قيد الطلب","pe"],done:["منجز","ok"],refunded:["مُسترد","dn"],exited:["أُخرج بسند مستقل","ok"]};
-let deedOpen=0,cfm=0,refundBal=0,fGov="",fArea="",fType="",fSort="",bannerId=1,showBal=false,FEE=0.10,SALE_FEE=0.02,BUY_FEE=0.01,EXFEE=0.01,PBAND=0.2,MINPART=100,TFEE=0.005,admin=false,view="list",cur=null,nextP=8,nextO=5,draft={x:50,y:50},draftPhotos=[],tt;
+let deedOpen=0,cfm=0,refundBal=0,fGov="",fArea="",fType="",fSort="",bannerId=1,showBal=false,FEE=0.10,SALE_FEE=0.02,BUY_FEE=0.01,EXFEE=0.01,WFEE=0.02,PBAND=0.2,MINPART=100,TFEE=0.005,admin=false,view="list",cur=null,nextP=8,nextO=5,draft={x:50,y:50},draftPhotos=[],tt;
 const props=[
 {id:1,name:"بيت 200 م² – المنصور",city:"بغداد",area:"المنصور",plot:"14/312",x:58,y:38,price:300000000,shares:200,sold:140,rent:1500000,hist:[1500000,1500000,1500000,1400000,1500000,1500000],status:"open"},
 {id:2,name:"شقة 130 م² – عنكاوا",city:"أربيل",area:"عنكاوا",plot:"7/88",x:28,y:30,price:180000000,shares:130,sold:43,rent:900000,hist:[900000,900000,0,900000,900000,900000],status:"open"},
@@ -96,7 +96,7 @@ const INFO={1:[20,"r"],2:[12,"a"],3:[15,"r"],4:[30,"a"],5:[25,"l"],6:[12,"a"],7:
 const TY={r:["عقار سكني","ok"],a:["شقة","ok"],c:["عقار تجاري","pe"],l:["عرصة","ln"]};
 props.forEach(p=>{const REG=p.id===4||p.id===6||p.id===7;p.co=p.id===1||p.id===2||REG;p.photos=[];p.vhist=VH[p.id];p.collected=REG;p.street=INFO[p.id][0];p.type=INFO[p.id][1];p.regNo=p.id===4?"ب/5521/2026":p.id===6?"ب/6240/2026":p.id===7?"ب/6311/2026":"";p.regDate=p.id===4?"2026-09-14":p.id===6?"2026-10-05":p.id===7?"2026-10-20":"";p.deed=REG?SAMPLE_DEED:"";p.escrow=(p.status==="open"||p.status==="full")?Math.round(p.sold*p.price/p.shares):0;p.payout=p.id===4?{gross:200000000,comm:4000000,tf:1000000,net:195000000,status:"paid",date:"2026-09-20",method:"تحويل بنكي",ref:"مرجع-1042"}:p.id===6?{gross:150000000,comm:3000000,tf:750000,net:146250000,status:"paid",date:"2026-10-12",method:"تحويل بنكي",ref:"مرجع-1077"}:p.id===7?{gross:360000000,comm:7200000,tf:1800000,net:351000000,status:"paid",date:"2026-10-27",method:"تحويل بنكي",ref:"مرجع-1090"}:null});
 let wallet=108000,salesBal=0,nextLg=1,nextW=1;const ledger=[],withdraws=[];
-const RT={refund:"دلالية مستردة",broker:"دلالية المشتري",sale:"عمولة بيع العقار",transfer:"رسوم نقل الملكية",rent:"عمولة إدارة الإيجار",market:"عمولة السوق",exit:"رسوم إخراج الأمتار"};
+const RT={refund:"دلالية مستردة",broker:"دلالية المشتري",sale:"عمولة بيع العقار",transfer:"رسوم نقل الملكية",rent:"عمولة إدارة الإيجار",market:"عمولة السوق",exit:"رسوم إخراج الأمتار",wfee:"عمولة سحب الرصيد"};
 const ST=["استلام كامل مبالغ المشترين","توثيق عقد البيع مع المالك الأصلي","دفع رسوم التسجيل العقاري","تسجيل العقار باسم الشركة في دائرة التسجيل العقاري"];
 const mi=d=>{const a=d.split("-").map(Number);return Math.min(5,Math.max(0,(a[0]-2026)*12+a[1]-7))};
 [["sale",4e6,"2026-09-14"],["transfer",1e6,"2026-09-14"],["rent",110000,"2026-10-05"],["rent",110000,"2026-11-05"],["rent",110000,"2026-12-02"]].forEach(e=>ledger.push({id:nextLg++,type:e[0],prop:4,amount:e[1],date:e[2]}));
@@ -244,9 +244,9 @@ function wdView(){const a=avail();
  <div class="m" style="margin-top:8px">وسيلة استلام المبلغ</div><select id="wdm" style="width:100%">${payOpts(true)}</select>
  <div class="m" style="margin-top:8px">رقم الحساب / الهاتف المستلم</div><input id="wdd" placeholder="رقم زين كاش أو الكي كارد أو الحساب البنكي" style="width:100%">
  <button class="p" style="margin-top:10px;width:100%" onclick="askWd()">إرسال طلب السحب</button>
- <div class="m" style="margin-top:6px">يُحجز المبلغ من رصيدك فور الإرسال، وتحوّله لك الإدارة. إن رُفض الطلب يعود المبلغ إلى رصيدك.</div></div>`;
+ <div class="m" style="margin-top:6px">عمولة السحب ${(WFEE*100).toFixed(2).replace(/\.?0+$/,"")}% تُخصم من المبلغ المسحوب، فتستلم المبلغ بعد خصمها. يُحجز المبلغ من رصيدك فور الإرسال وتحوّله لك الإدارة. إن رُفض الطلب يعود المبلغ كاملاً إلى رصيدك.</div></div>`;
  if(!withdraws.length)return h+'<div class="c m">لا توجد طلبات سحب بعد.</div>';
- return h+withdraws.slice().reverse().map(w=>`<div class="c"><div class="r"><b>${fmt(w.amt)} د.ع</b>${badge(WDS[w.status])}</div><div class="r m"><span>${esc(w.method)} · ${esc(w.acct)}</span><span>${esc(w.date)}</span></div>${w.status==="rejected"?`<div class="m">أُعيد المبلغ إلى رصيدك.${w.reason?" السبب: "+esc(w.reason):""}</div>`:""}${w.status==="done"&&w.ref?`<div class="m">مرجع التحويل: ${esc(w.ref)}</div>`:""}</div>`).join("")}
+ return h+withdraws.slice().reverse().map(w=>`<div class="c"><div class="r"><b>${fmt(w.amt)} د.ع</b><span class="m">عمولة ${fmt(w.fee||0)} · الصافي ${fmt(w.amt-(w.fee||0))}</span>${badge(WDS[w.status])}</div><div class="r m"><span>${esc(w.method)} · ${esc(w.acct)}</span><span>${esc(w.date)}</span></div>${w.status==="rejected"?`<div class="m">أُعيد المبلغ إلى رصيدك.${w.reason?" السبب: "+esc(w.reason):""}</div>`:""}${w.status==="done"&&w.ref?`<div class="m">مرجع التحويل: ${esc(w.ref)}</div>`:""}</div>`).join("")}
 function wdIn(){const amt=Math.floor(Number(String(document.getElementById("wda").value||"").replace(/[^0-9]/g,""))),m=document.getElementById("wdm").value,ac=String(document.getElementById("wdd").value||"").trim();
  if(!(amt>0)){toast("اكتب مبلغاً صحيحاً");return null}
  if(amt>avail()){toast("المبلغ أكبر من رصيدك المتاح");return null}
@@ -254,9 +254,9 @@ function wdIn(){const amt=Math.floor(Number(String(document.getElementById("wda"
  if(ac.length<4){toast("اكتب رقم الحساب أو الهاتف المستلم");return null}
  return{amt:amt,m:m,ac:ac}}
 function askWd(){if(!needActive())return;const v=wdIn();if(!v)return;
- askConfirm("تأكيد طلب السحب",[["المبلغ",fmt(v.amt)+" د.ع"],["وسيلة الاستلام",esc(v.m)],["المستلم",esc(v.ac)]],"يُحجز المبلغ من رصيدك حتى تحوّله الإدارة.",()=>submitWd(v.amt,v.m,v.ac),"إرسال")}
+ askConfirm("تأكيد طلب السحب",[["المبلغ المسحوب",fmt(v.amt)+" د.ع"],["عمولة السحب ("+(WFEE*100).toFixed(2).replace(/\.?0+$/,"")+"%)",fmt(Math.round(v.amt*WFEE))+" د.ع"],["الصافي الذي تستلمه",fmt(v.amt-Math.round(v.amt*WFEE))+" د.ع"],["وسيلة الاستلام",esc(v.m)],["المستلم",esc(v.ac)]],"يُحجز المبلغ من رصيدك حتى تحوّله الإدارة.",()=>submitWd(v.amt,v.m,v.ac),"إرسال")}
 function submitWd(amt,m,ac){if(amt>avail()){toast("المبلغ أكبر من رصيدك المتاح");return}
- spend(FROM_BAL,amt);withdraws.push({id:nextW++,amt:amt,method:m,acct:ac,date:today(),status:"pending"});
+ spend(FROM_BAL,amt);withdraws.push({id:nextW++,amt:amt,fee:Math.round(amt*WFEE),method:m,acct:ac,date:today(),status:"pending"});
  notify("تم إرسال طلب سحب "+fmt(amt)+" د.ع إلى الإدارة.",0);toast("تم إرسال طلب السحب");go("wd")}
 function txView(){
  if(!txs.length)return '<div class="c m">لا توجد عمليات بعد.</div>';
@@ -816,7 +816,7 @@ function mergeProps(adj){const src=(SHARED&&SHARED.length)?SHARED:SEEDP;props.le
  if(typeof nextP!=="undefined"){props.forEach(p=>{if(p.id>=nextP)nextP=p.id+1})}}
 function applySettings(rows){const m={};(rows||[]).forEach(r=>{m[r.key]=r.value});const f=m.fees;
  if(f){const n=(k,lo,hi)=>typeof f[k]==="number"&&f[k]>=lo&&f[k]<=hi;
-  if(n("FEE",0,.5))FEE=f.FEE;if(n("SALE_FEE",0,.2))SALE_FEE=f.SALE_FEE;if(n("TFEE",0,.2))TFEE=f.TFEE;if(n("SFEE",0,.1))SFEE=f.SFEE;if(n("BUY_FEE",0,.1))BUY_FEE=f.BUY_FEE;if(n("EXFEE",0,.1))EXFEE=f.EXFEE;if(n("PBAND",0,.9))PBAND=f.PBAND;if(n("MINPART",1,100000))MINPART=f.MINPART}
+  if(n("FEE",0,.5))FEE=f.FEE;if(n("SALE_FEE",0,.2))SALE_FEE=f.SALE_FEE;if(n("TFEE",0,.2))TFEE=f.TFEE;if(n("SFEE",0,.1))SFEE=f.SFEE;if(n("BUY_FEE",0,.1))BUY_FEE=f.BUY_FEE;if(n("EXFEE",0,.1))EXFEE=f.EXFEE;if(n("WFEE",0,.2))WFEE=f.WFEE;if(n("PBAND",0,.9))PBAND=f.PBAND;if(n("MINPART",1,100000))MINPART=f.MINPART}
  if(Array.isArray(m.pm)){m.pm.forEach(x=>{const q=PM.find(z=>z.n===x.n);if(q)q.on=!!x.on})}}
 
 function applyDec(rows){let ch=false;(rows||[]).slice().sort((a,b)=>a.id-b.id).forEach(r=>{if(r.id<=decId)return;decId=r.id;ch=true;const d=r.data||{};
@@ -834,7 +834,7 @@ function applyDec(rows){let ch=false;(rows||[]).slice().sort((a,b)=>a.id-b.id).f
    if(x.fee>0){refundBal+=x.fee;txs.push({id:nextT++,type:"refund",prop:x.prop,qty:x.qty,price:Math.round(x.fee/Math.max(1,x.qty)),fee:0,method:"رصيد الحساب",date:today(),status:"done",why:"لرفض طلب إخراج أمتارك (رسوم الإخراج)"})}
    notify("رُفض طلب إخراج أمتارك من «"+p.name+"». السبب: "+x.reason+(x.fee>0?". أُعيدت رسوم الإخراج "+fmt(x.fee)+" إلى رصيد حسابك.":""),x.prop)}}
  else if(r.kind==="withdraw"){const w=withdraws.find(x=>x.id===r.ref);if(!w||w.status!=="pending")return;
-  if(d.act==="done"){w.status="done";w.ref=d.ref||"";notify("حوّلت الإدارة طلب سحبك: "+fmt(w.amt)+" د.ع عبر "+w.method+".",0)}
+  if(d.act==="done"){w.status="done";w.ref=d.ref||"";if(w.fee>0)ledger.push({id:nextLg++,type:"wfee",prop:0,amount:w.fee,date:today()});notify("حوّلت الإدارة طلب سحبك: "+fmt(w.amt-(w.fee||0))+" د.ع (بعد عمولة "+fmt(w.fee||0)+") عبر "+w.method+".",0)}
   else if(d.act==="reject"){w.status="rejected";w.reason=d.reason||"";refundBal+=w.amt;notify("رُفض طلب سحب "+fmt(w.amt)+" د.ع وأُعيد المبلغ إلى رصيدك."+(d.reason?" السبب: "+d.reason:""),0)}}
  else if(r.kind==="request"){const q=requests.find(x=>x.id===r.ref&&x.mine);if(!q||q.status!=="pending")return;
   if(d.status==="approved"){q.status="approved";q.propId=d.propId;notify("تمت الموافقة على عقارك «"+q.name+"» ونُشر في قائمة العقارات.",d.propId)}
