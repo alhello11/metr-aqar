@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>لوحة إدارة متر عقار</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;background:#f4f6f5;color:#1d2b27;line-height:1.7}
+.w{max-width:860px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:6px 0 12px;color:#0f5c4a}
+.c{background:#fff;border-radius:12px;padding:14px 16px;margin:10px 0;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.r{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.m{font-size:13px;color:#667772}
+label{display:block;margin:10px 0 4px;font-size:14px}
+input{width:100%;padding:10px;border:1px solid #cfd8d5;border-radius:10px;font:inherit}
+button{font:inherit;border:1px solid #cfd8d5;background:#fff;border-radius:10px;padding:8px 14px;cursor:pointer}
+button.p{background:#0f5c4a;color:#fff;border-color:#0f5c4a}
+button.d{background:#fff;color:#b3261e;border-color:#e8b4b0}
+button:disabled{opacity:.5}
+.tabs{display:flex;gap:8px;margin:10px 0}
+.tabs button.on{background:#0f5c4a;color:#fff;border-color:#0f5c4a}
+.bdg{padding:2px 10px;border-radius:99px;font-size:12px}
+.pe{background:#fff3cd;color:#6b5400}.ok{background:#d9f2e6;color:#0b5a3c}.rj{background:#fde0de;color:#8c1d18}
+.err{color:#b3261e;font-size:14px;margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px 8px;border-bottom:1px solid #e6ebe9;text-align:right}
+</style>
+</head>
+<body>
+<div class="w">
+  <div class="r"><h1>🛡️ لوحة إدارة متر عقار</h1><button id="out" style="display:none" onclick="logout()">تسجيل الخروج</button></div>
+  <div id="app"></div>
+</div>
+<script>
+var SB_URL="https://dbrfpzxmlypqjgvyvvfd.supabase.co",SB_KEY="sb_publishable_VA2pzGacAjeeIk2Yn1RySw_Jj8ZemB0";
+var sess=null,tab="acc",profiles=[],states=[],busy=false,msg="",flt="pending";
+function esc(x){return String(x==null?"":x).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function fmt(n){return Number(n||0).toLocaleString("en-US")}
+function ssGet(){try{return JSON.parse(localStorage.getItem("mq_admin")||"null")}catch(e){return null}}
+function ssSet(v){try{if(v)localStorage.setItem("mq_admin",JSON.stringify(v));else localStorage.removeItem("mq_admin")}catch(e){}}
+async function sb(path,o){o=o||{};var h={apikey:SB_KEY,"Content-Type":"application/json"};if(sess&&!o.anon)h.Authorization="Bearer "+sess.access_token;
+ var r;try{r=await fetch(SB_URL+path,{method:o.method||"GET",headers:h,body:o.body?JSON.stringify(o.body):undefined})}catch(e){return{ok:false,status:0,j:null}}
+ var j=null;try{j=await r.json()}catch(e){}return{ok:r.ok,status:r.status,j:j}}
+function setSess(j){if(!j||!j.access_token)return false;sess={access_token:j.access_token,refresh_token:j.refresh_token,expires_at:Math.floor(Date.now()/1000)+(j.expires_in||3600),uid:(j.user&&j.user.id)||(sess&&sess.uid)};ssSet(sess);return true}
+async function fresh(){if(!sess)return false;if(sess.expires_at-Math.floor(Date.now()/1000)>60)return true;
+ var r=await sb("/auth/v1/token?grant_type=refresh_token",{method:"POST",anon:true,body:{refresh_token:sess.refresh_token}});return r.ok&&setSess(r.j)}
+function errTxt(r){if(r.status===0)return "تعذّر الاتصال بالخادم.";var m=String((r.j&&(r.j.msg||r.j.error_description||r.j.message))||"").toLowerCase();if(m.indexOf("invalid login")>=0)return "البريد أو الرمز السري غير صحيح.";return "حدث خطأ ("+r.status+")."}
+function loginHtml(){return '<div class="c" style="max-width:400px;margin:20px auto"><h3 style="margin-top:0">دخول الإدارة</h3><label>البريد الإلكتروني</label><input id="e" type="email" dir="ltr" autocomplete="username"><label>الرمز السري</label><input id="p" type="password" dir="ltr" maxlength="6" autocomplete="current-password" onkeydown="if(event.key===\'Enter\')login()"><div class="err">'+esc(msg)+'</div><button class="p" style="width:100%" '+(busy?"disabled":"")+' onclick="login()">دخول</button></div>'}
+async function login(){if(busy)return;var e=document.getElementById("e").value.trim().toLowerCase(),p=document.getElementById("p").value;if(!e||!p){msg="أدخل البريد والرمز السري.";draw();return}
+ busy=true;msg="جارٍ الدخول…";draw();
+ var r=await sb("/auth/v1/token?grant_type=password",{method:"POST",anon:true,body:{email:e,password:p}});
+ if(!r.ok||!setSess(r.j)){busy=false;msg=errTxt(r);draw();return}
+ busy=false;msg="";await enter()}
+async function enter(){var me=await sb("/rest/v1/profiles?select=is_admin,full_name&id=eq."+sess.uid);
+ if(!me.ok||!me.j||!me.j[0]||!me.j[0].is_admin){sess=null;ssSet(null);msg="هذا الحساب ليس لديه صلاحية الإدارة.";draw();return}
+ await loadData();draw()}
+async function loadData(){var a=await sb("/rest/v1/profiles?select=id,full_name,phone,email,status,is_admin,created_at&order=created_at.desc");profiles=(a.ok&&a.j)||[];
+ var b=await sb("/rest/v1/user_state?select=user_id,data,updated_at");states=(b.ok&&b.j)||[]}
+function stOf(id){for(var i=0;i<states.length;i++)if(states[i].user_id===id)return states[i];return null}
+function badge(s){return s==="approved"?'<span class="bdg ok">مفعّل</span>':s==="rejected"?'<span class="bdg rj">مرفوض</span>':'<span class="bdg pe">قيد المراجعة</span>'}
+function draw(){var app=document.getElementById("app"),out=document.getElementById("out");
+ if(!sess){out.style.display="none";app.innerHTML=loginHtml();return}
+ out.style.display="";
+ var np=profiles.filter(function(p){return p.status==="pending"}).length;
+ var h='<div class="tabs"><button class="'+(tab==="acc"?"on":"")+'" onclick="setTab(\'acc\')">الحسابات'+(np?" ("+np+")":"")+'</button><button class="'+(tab==="act"?"on":"")+'" onclick="setTab(\'act\')">نشاط المستخدمين</button><button onclick="reload()">تحديث ↻</button></div>';
+ h+=tab==="acc"?accHtml():actHtml();app.innerHTML=h}
+function setTab(t){tab=t;draw()}
+async function reload(){if(!(await fresh())){logout();return}await loadData();draw()}
+function accHtml(){var h='<div class="c"><div class="r"><b>طلبات الحسابات</b><span><select id="f" onchange="flt=this.value;draw()"><option value="pending"'+(flt==="pending"?" selected":"")+'>قيد المراجعة</option><option value="approved"'+(flt==="approved"?" selected":"")+'>المفعّلة</option><option value="rejected"'+(flt==="rejected"?" selected":"")+'>المرفوضة</option><option value="all"'+(flt==="all"?" selected":"")+'>الكل</option></select></span></div></div>';
+ var l=profiles.filter(function(p){return flt==="all"||p.status===flt});
+ if(!l.length)h+='<div class="c m">لا توجد حسابات في هذه القائمة.</div>';
+ l.forEach(function(p){var me=p.id===sess.uid;
+  h+='<div class="c"><div class="r"><b>'+esc(p.full_name||"بدون اسم")+(p.is_admin?' <span class="bdg ok">مدير</span>':"")+'</b>'+badge(p.status)+'</div><div class="m" dir="ltr" style="text-align:right">'+esc(p.email)+' · '+esc(p.phone)+'</div><div class="m">سُجّل: '+esc(String(p.created_at||"").slice(0,10))+'</div>';
+  if(!me){h+='<div class="r" style="margin-top:8px;justify-content:flex-start">'+(p.status!=="approved"?'<button class="p" onclick="setStatus(\''+esc(p.id)+'\',\'approved\')">قبول</button>':'')+(p.status!=="rejected"?'<button class="d" onclick="setStatus(\''+esc(p.id)+'\',\'rejected\')">رفض</button>':'')+(p.status!=="pending"?'<button onclick="setStatus(\''+esc(p.id)+'\',\'pending\')">إعادة للمراجعة</button>':'')+'</div>'}
+  h+='</div>'});return h}
+async function setStatus(id,st){if(!(await fresh())){logout();return}
+ var r=await sb("/rest/v1/rpc/admin_set_status",{method:"POST",body:{target:id,new_status:st}});
+ if(!r.ok){alert("تعذّر تنفيذ الإجراء ("+r.status+")");return}
+ await loadData();draw()}
+function actHtml(){var h='<div class="c m">يعرض هذا القسم ما يفعله كل مستخدم داخل التطبيق (للقراءة فقط).</div>';var any=false;
+ profiles.forEach(function(p){var s=stOf(p.id),d=s&&s.data,a=d&&d.a;if(!a)return;var ords=a.orders||[],lst=(a.listings||[]).filter(function(x){return x.mine}),ex=a.exits||[];
+  if(!ords.length&&!lst.length&&!ex.length)return;any=true;
+  var props=a.props||[];function pn(id){for(var i=0;i<props.length;i++)if(props[i].id===id)return props[i].name;return "عقار "+id}
+  var tot=0;ords.forEach(function(o){if(o.status!=="exited"&&o.status!=="refunded")tot+=o.qty});
+  h+='<div class="c"><div class="r"><b>'+esc(p.full_name||p.email)+'</b><span class="m">إجمالي الأمتار: <b>'+tot+'</b> · عروض بيع: <b>'+lst.length+'</b> · طلبات إخراج: <b>'+ex.length+'</b></span></div>';
+  if(ords.length){h+='<table><tr><th>العقار</th><th>الأمتار</th><th>سعر المتر</th><th>الحالة</th></tr>';ords.forEach(function(o){h+='<tr><td>'+esc(pn(o.prop))+'</td><td>'+esc(o.qty)+'</td><td>'+fmt(o.buy)+'</td><td>'+esc(o.status)+'</td></tr>'});h+='</table>'}
+  h+='<div class="m" style="margin-top:6px">آخر تحديث: '+esc(String(s.updated_at||"").slice(0,16).replace("T"," "))+'</div></div>'});
+ if(!any)h+='<div class="c m">لا يوجد نشاط بعد.</div>';return h}
+function logout(){sess=null;ssSet(null);profiles=[];states=[];msg="";draw()}
+(async function(){sess=ssGet();if(!sess||!sess.refresh_token||!sess.uid){sess=null;draw();return}
+ document.getElementById("app").innerHTML='<div class="c m">جارٍ التحميل…</div>';
+ if(!(await fresh())){sess=null;ssSet(null);draw();return}await enter()})();
+</script>
+</body>
+</html>

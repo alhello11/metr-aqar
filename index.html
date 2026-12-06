@@ -801,10 +801,10 @@ function errTxt(r){const m=String((r.j&&(r.j.msg||r.j.error_description||r.j.mes
  if(m.includes("invalid")&&m.includes("email"))return "البريد الإلكتروني غير صالح.";
  return "حدث خطأ ("+r.status+"). حاول مجدداً."}
 function bindAcct(prof){const a=accounts[0];accounts.forEach(x=>{x.mine=false});
- a.mine=true;a.pw="";a.name=prof.full_name||"مستخدم";a.phone=prof.phone||"";a.email=prof.email||sess.email||"";a.status="active";a.accNo="1000-"+String(sess.uid||"").slice(0,4).toUpperCase()}
+ a.mine=true;a.pw="";a.name=prof.full_name||"مستخدم";a.phone=prof.phone||"";a.email=prof.email||sess.email||"";a.pstat=prof.status||"pending";a.status=a.pstat==="approved"?"active":a.pstat==="rejected"?"rejected":"pending";a.accNo="1000-"+String(sess.uid||"").slice(0,4).toUpperCase()}
 async function loadAll(starter){
- const pr=await sb("/rest/v1/profiles?select=full_name,phone,email&id=eq."+sess.uid);
- const prof=(pr.ok&&pr.j&&pr.j[0])||{full_name:"",phone:"",email:sess.email};if(!prof.email)prof.email=sess.email;
+ const pr=await sb("/rest/v1/profiles?select=full_name,phone,email,status&id=eq."+sess.uid);
+ const prof=(pr.ok&&pr.j&&pr.j[0])||{full_name:"",phone:"",email:sess.email,status:"pending"};if(!prof.email)prof.email=sess.email;
  const st=await sb("/rest/v1/user_state?select=data&user_id=eq."+sess.uid);
  if(!st.ok)return false;
  let d=st.j&&st.j[0]&&st.j[0].data;
@@ -817,7 +817,7 @@ async function saveNow(force){if(!authed&&!force)return;if(!(await fresh()))retu
  if(r.ok)lastJ=j;else if(r.status===401||r.status===403){authMsg="انتهت الجلسة، سجّل الدخول من جديد.";doLogout(true)}}
 function schedSave(){clearTimeout(saveT);saveT=setTimeout(()=>{saveNow(false)},1500)}
 function render(){if(booting){["ban","bal","ico","nav"].forEach(i=>{document.getElementById(i).innerHTML=""});document.getElementById("app").innerHTML='<div class="c m" style="text-align:center">جارٍ تحميل بياناتك…</div>';return}
- if(authed){render0();schedSave();return}
+ if(authed){render0();pendNote();schedSave();return}
  ["ban","bal","ico","nav"].forEach(i=>{document.getElementById(i).innerHTML=""});
  document.getElementById("app").innerHTML=authMode==="reg"?regView():loginView()}
 const pwIn='oninput="this.value=this.value.replace(/[^A-Za-z0-9]/g,\'\').slice(0,6)"';
@@ -842,7 +842,7 @@ function backLogin(){authMode="login";authMsg="";render()}
 function setBusy(b,m){authBusy=b;authMsg=m||"";const e=document.getElementById("lg_m");if(e)e.textContent=authMsg;document.querySelectorAll("#app .b.p").forEach(x=>x.disabled=b)}
 async function enter(starter){booting=true;render();const ok=await loadAll(starter);booting=false;
  if(!ok){sess=null;ssSet(null);authMsg="تعذّر تحميل بياناتك. حاول مجدداً.";authMode="login";render();return}
- authed=true;authMode="login";authMsg="";view="list";window.scrollTo(0,0);render0();schedSave()}
+ authed=true;authMode="login";authMsg="";view="list";window.scrollTo(0,0);render0();pendNote();schedSave()}
 async function doLogin(){if(authBusy)return;const e=document.getElementById("lg_i").value.trim().toLowerCase(),p=document.getElementById("lg_p").value;
  if(!e||!p){setBusy(false,"أدخل البريد والرمز السري.");return}
  setBusy(true,"جارٍ الدخول…");
@@ -864,7 +864,7 @@ function doLogout(silent){clearTimeout(saveT);sess=null;ssSet(null);authed=false
 function logout(){const go=()=>doLogout(false);saveNow(false).then(go,go)}
 async function resetData(){const d=cleanState();applyState(d);bindAcct({full_name:myAcct().name,phone:myAcct().phone,email:myAcct().email});await saveNow(true);view="list";render();toast("تم مسح بياناتك التجريبية")}
 function acctView(){const a=myAcct();if(!a)return "";
- return `<div class="c"><h3>حسابي</h3><div class="r"><span class="m">الاسم</span><b>${esc(a.name)}</b></div><div class="r"><span class="m">البريد</span><b dir="ltr">${esc(a.email)}</b></div><div class="r"><span class="m">الهاتف</span><b dir="ltr">${esc(a.phone)}</b></div></div>
+ return `<div class="c"><h3>حسابي</h3><div class="r"><span class="m">الاسم</span><b>${esc(a.name)}</b></div><div class="r"><span class="m">البريد</span><b dir="ltr">${esc(a.email)}</b></div><div class="r"><span class="m">الهاتف</span><b dir="ltr">${esc(a.phone)}</b></div><div class="r"><span class="m">حالة الحساب</span><b>${a.status==="active"?"مفعّل":a.status==="rejected"?"مرفوض":"قيد المراجعة"}</b></div></div>
  <div class="c"><h3>تغيير الرمز السري</h3><label>الرمز الجديد (6 خانات)</label><input id="np1" type="password" dir="ltr" maxlength="6" ${pwIn}><label>تأكيد الرمز الجديد</label><input id="np2" type="password" dir="ltr" maxlength="6" ${pwIn}><div id="np_m" class="m" style="margin:6px 0"></div><button class="b p" onclick="chgPwCloud()">حفظ الرمز الجديد</button></div>
  <div class="c"><button class="b" onclick="askConfirm('مسح بياناتي التجريبية',[['العملية','حذف الأمتار والطلبات والرسائل والبدء من جديد']],'لا يمكن التراجع عن هذا الإجراء.',resetData,'مسح البيانات')">مسح بياناتي والبدء من جديد</button> <button class="b" style="margin-top:8px" onclick="logout()">تسجيل الخروج</button></div>`}
 async function chgPwCloud(){const a=document.getElementById("np1").value,b=document.getElementById("np2").value,m=document.getElementById("np_m");
@@ -873,11 +873,19 @@ async function chgPwCloud(){const a=document.getElementById("np1").value,b=docum
  if(!(await fresh())){m.textContent="انتهت الجلسة، سجّل الدخول من جديد.";return}
  const r=await sb("/auth/v1/user",{method:"PUT",body:{password:a}});
  if(r.ok){m.textContent="";toast("تم تغيير الرمز السري");document.getElementById("np1").value="";document.getElementById("np2").value=""}else m.textContent=errTxt(r)}
+
+function pendNote(){const a=myAcct();if(!a||a.status==="active")return;const e=document.getElementById("app");
+ e.innerHTML=`<div class="warn" style="margin-bottom:10px">${a.status==="rejected"?"تم رفض حسابك من الإدارة. تواصل مع الإدارة لمعرفة السبب.":"حسابك قيد مراجعة الإدارة. يمكنك تصفّح العقارات، ويُفعَّل الشراء والبيع بعد الموافقة."} <button class="b" style="margin-top:6px" onclick="refreshProfile()">تحديث حالة حسابي</button></div>`+e.innerHTML}
+async function refreshProfile(){if(!authed||!(await fresh()))return;const pr=await sb("/rest/v1/profiles?select=full_name,phone,email,status&id=eq."+sess.uid);
+ const p=pr.ok&&pr.j&&pr.j[0];if(!p)return;const a=myAcct(),was=a.status;bindAcct(p);
+ if(a.status!==was){toast(a.status==="active"?"تمت الموافقة على حسابك 🎉":"تغيّرت حالة حسابك");render()}else toast("لا تغيير في حالة حسابك بعد")}
+function needActive(){const a=myAcct();if(a&&a.status==="active")return true;toast(a&&a.status==="rejected"?"تم رفض حسابك من الإدارة":"حسابك قيد مراجعة الإدارة، سيُفعَّل بعد الموافقة");return false}
+try{document.addEventListener("visibilitychange",()=>{if(!document.hidden&&authed&&myAcct()&&myAcct().status==="pending")refreshProfile()})}catch(e){}
 async function boot(){sess=ssGet();if(!sess||!sess.refresh_token||!sess.uid){render();return}
  booting=true;render();
  if(!(await fresh())){sess=null;ssSet(null);booting=false;render();return}
  const ok=await loadAll(false);booting=false;
- if(ok){authed=true;view="list";render0()}else{sess=null;ssSet(null);render()}}
+ if(ok){authed=true;view="list";render0();pendNote()}else{sess=null;ssSet(null);render()}}
 
 boot();
 </script>
