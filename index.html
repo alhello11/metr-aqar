@@ -788,7 +788,7 @@ function applySettings(rows){const m={};(rows||[]).forEach(r=>{m[r.key]=r.value}
 
 function applyDec(rows){let ch=false;(rows||[]).slice().sort((a,b)=>a.id-b.id).forEach(r=>{if(r.id<=decId)return;decId=r.id;ch=true;const d=r.data||{};
  if(r.kind==="order"){const o=orders.find(x=>x.id===r.ref);if(!o||o.status!=="pending")return;const p=props.find(x=>x.id===o.prop);if(!p)return;
-  if(d.act==="confirm"){o.paid=true;notify("تم تأكيد استلام دفعتك لطلبك في «"+p.name+"» ("+o.qty+" م²).",o.prop)}
+  if(d.act==="confirm"){o.status="done";const t=txs.find(z=>z.id===o.tid);if(t)t.status="done";notify("وافقت الإدارة على طلبك في «"+p.name+"» وأصبح منجزاً ("+o.qty+" م²).",o.prop)}
   else if(d.act==="reject"){const t=txs.find(z=>z.id===o.tid),amt=o.qty*o.buy,fee=t?t.fee:0;
    if(p.status!=="done"){p.sold=Math.max(0,p.sold-o.qty);p.escrow=Math.max(0,(p.escrow||0)-amt);if(p.status==="full"&&p.sold<p.shares)p.status="open"}
    refundBal+=amt+fee;if(t)t.status="refunded";if(fee>0)ledger.push({id:nextLg++,type:"refund",prop:o.prop,amount:-fee,date:today()});
