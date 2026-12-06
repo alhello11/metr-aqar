@@ -68,8 +68,8 @@ function draw(){var app=document.getElementById("app"),out=document.getElementBy
  if(!sess){out.style.display="none";app.innerHTML=loginHtml();return}
  out.style.display="";
  var np=profiles.filter(function(p){return p.status==="pending"}).length;
- var h='<div class="tabs"><button class="'+(tab==="acc"?"on":"")+'" onclick="setTab(\'acc\')">الحسابات'+(np?" ("+np+")":"")+'</button><button class="'+(tab==="ord"?"on":"")+'" onclick="setTab(\'ord\')">طلبات الشراء'+(nOrd()?" ("+nOrd()+")":"")+'</button><button class="'+(tab==="req"?"on":"")+'" onclick="setTab(\'req\')">طلبات النشر'+(nReq()?" ("+nReq()+")":"")+'</button><button class="'+(tab==="ex"?"on":"")+'" onclick="setTab(\'ex\')">طلبات الإخراج'+(nEx()?" ("+nEx()+")":"")+'</button><button class="'+(tab==="wd"?"on":"")+'" onclick="setTab(\'wd\')">طلبات السحب'+(nWd()?" ("+nWd()+")":"")+'</button><button class="'+(tab==="rev"?"on":"")+'" onclick="setTab(\'rev\')">الأرباح</button><button class="'+(tab==="props"?"on":"")+'" onclick="setTab(\'props\')">العقارات</button><button class="'+(tab==="fees"?"on":"")+'" onclick="setTab(\'fees\')">العمولات والدفع</button><button class="'+(tab==="act"?"on":"")+'" onclick="setTab(\'act\')">نشاط المستخدمين</button><button onclick="reload()">تحديث ↻</button></div>';
- h+=tab==="acc"?accHtml():tab==="ord"?ordHtml():tab==="req"?reqHtml():tab==="wd"?wdHtml():tab==="ex"?exHtml():tab==="rev"?revHtml():tab==="props"?propsHtml():tab==="fees"?feesHtml():actHtml();app.innerHTML=h}
+ var h='<div class="tabs"><button class="'+(tab==="acc"?"on":"")+'" onclick="setTab(\'acc\')">الحسابات'+(np?" ("+np+")":"")+'</button><button class="'+(tab==="ord"?"on":"")+'" onclick="setTab(\'ord\')">طلبات الشراء'+(nOrd()?" ("+nOrd()+")":"")+'</button><button class="'+(tab==="req"?"on":"")+'" onclick="setTab(\'req\')">طلبات النشر'+(nReq()?" ("+nReq()+")":"")+'</button><button class="'+(tab==="esc"?"on":"")+'" onclick="setTab(\'esc\')">الأمانات والإتمام'+(nEsc()?" ("+nEsc()+")":"")+'</button><button class="'+(tab==="ex"?"on":"")+'" onclick="setTab(\'ex\')">طلبات الإخراج'+(nEx()?" ("+nEx()+")":"")+'</button><button class="'+(tab==="wd"?"on":"")+'" onclick="setTab(\'wd\')">طلبات السحب'+(nWd()?" ("+nWd()+")":"")+'</button><button class="'+(tab==="rev"?"on":"")+'" onclick="setTab(\'rev\')">الأرباح</button><button class="'+(tab==="props"?"on":"")+'" onclick="setTab(\'props\')">العقارات</button><button class="'+(tab==="fees"?"on":"")+'" onclick="setTab(\'fees\')">العمولات والدفع</button><button class="'+(tab==="act"?"on":"")+'" onclick="setTab(\'act\')">نشاط المستخدمين</button><button onclick="reload()">تحديث ↻</button></div>';
+ h+=tab==="acc"?accHtml():tab==="ord"?ordHtml():tab==="req"?reqHtml():tab==="wd"?wdHtml():tab==="ex"?exHtml():tab==="esc"?escHtml():tab==="rev"?revHtml():tab==="props"?propsHtml():tab==="fees"?feesHtml():actHtml();app.innerHTML=h}
 function setTab(t){tab=t;editId=null;perr="";draw()}
 async function reload(){if(!(await fresh())){logout();return}await loadData();draw()}
 function accHtml(){var h='<div class="c"><div class="r"><b>طلبات الحسابات</b><span><select id="f" onchange="flt=this.value;draw()"><option value="pending"'+(flt==="pending"?" selected":"")+'>قيد المراجعة</option><option value="approved"'+(flt==="approved"?" selected":"")+'>المفعّلة</option><option value="rejected"'+(flt==="rejected"?" selected":"")+'>المرفوضة</option><option value="all"'+(flt==="all"?" selected":"")+'>الكل</option></select></span></div></div>';
@@ -173,6 +173,60 @@ async function ordAct(i,act){var x=ORD[i];if(!x||busy)return;var reason=(documen
  if(!ok){alert("تعذّر تنفيذ الإجراء.");return}await loadData();draw()}
 function collectReqs(){var out=[];states.forEach(function(s){var a=s.data&&s.data.a;if(!a)return;(a.requests||[]).forEach(function(r){if(!r.mine)return;var dc=lastDec(s.user_id,"request",r.id),st=r.status;if(dc&&dc.data&&dc.data.status)st=dc.data.status;out.push({uid:s.user_id,r:r,st:st,dc:dc})})});return out}
 function nReq(){return collectReqs().filter(function(x){return x.st==="pending"}).length}
+var ESCP=[];
+function tdy(){return new Date().toISOString().slice(0,10)}
+function vv(i){var e=document.getElementById(i);return e?String(e.value||"").trim():""}
+function escAgg(){var agg={};states.forEach(function(s){var a=s.data&&s.data.a;if(!a)return;var tx=a.txs||[];(a.orders||[]).forEach(function(o){var t=null;for(var i=0;i<tx.length;i++)if(tx[i].id===o.tid)t=tx[i];if(!t||t.type!=="buy")return;
+  var dc=lastDec(s.user_id,"order",o.id);if(dc&&dc.data&&dc.data.act==="reject")return;
+  var ok=(dc&&dc.data&&dc.data.act==="confirm")||o.paid||o.status==="done"||o.status==="exited",g=agg[o.prop]||(agg[o.prop]={cq:0,ca:0,pq:0,pa:0,users:{}});
+  if(ok){g.cq+=o.qty;g.ca+=o.qty*o.buy}else{g.pq+=o.qty;g.pa+=o.qty*o.buy}g.users[s.user_id]=1})});return agg}
+function dueList(){return sprops.filter(function(p){return p.status==="done"&&p.payout&&p.payout.status==="pending"})}
+function nEsc(){return dueList().length}
+function feeOf(p){var f=settings.fees||{},pf=p.fees||{};return{sale:pf.sale!=null?pf.sale:(f.SALE_FEE!=null?f.SALE_FEE:0.02),tf:pf.tf!=null?pf.tf:(f.TFEE!=null?f.TFEE:0.005)}}
+function sellerOf(p){if(!p.reqUser)return null;var s=stOf(p.reqUser),a=s&&s.data&&s.data.a;if(!a)return null;for(var i=0;i<(a.requests||[]).length;i++)if(a.requests[i].id===p.reqId)return a.requests[i];return null}
+function escHtml(){var agg=escAgg(),open=sprops.filter(function(p){return p.status!=="done"&&(p.sold>0||agg[p.id])}),due=dueList(),paid=sprops.filter(function(p){return p.payout&&p.payout.status==="paid"});ESCP=open;
+ var hold=0;open.forEach(function(p){var g=agg[p.id];hold+=g?g.ca:0});var dsum=0;due.forEach(function(p){dsum+=p.payout.net});var psum=0;paid.forEach(function(p){psum+=p.payout.net});
+ var h='<div class="c"><b>الأمانات: أموال المشترين لدى الشركة (ليست أرباحاً)</b><div class="r" style="margin-top:8px"><span>محتجزة لعقارات قيد البيع</span><b>'+fmt(hold)+'</b></div><div class="r"><span>مستحقة للبائعين بعد النقل</span><b>'+fmt(dsum)+'</b></div><div class="r"><span>مدفوعة للبائعين</span><b>'+fmt(psum)+'</b></div><div class="m" style="margin-top:6px">المبالغ المحتجزة محسوبة من طلبات الشراء المؤكدة في حسابات المستخدمين.</div></div>';
+ h+='<div class="c"><b>بانتظار الدفع للبائعين</b></div>';
+ if(!due.length)h+='<div class="c m">لا توجد مستحقات معلقة.</div>';
+ due.forEach(function(p){var o=p.payout,sl=sellerOf(p),pm=(settings.pm||[]).filter(function(x){return x.on&&x.n!=="رصيد الحساب"});
+  h+='<div class="c"><div class="r"><b>'+esc(p.name)+'</b><span class="bdg pe">بانتظار الدفع</span></div><div class="m">البائع: '+(sl?esc(sl.owner)+' · '+esc(sl.phone):'غير مسجل في الطلبات')+'</div><div class="m">المبلغ المباع '+fmt(o.gross)+' − عمولة البيع '+fmt(o.comm)+' − رسوم النقل '+fmt(o.tf)+'</div><div style="margin:6px 0">الصافي للبائع: <b>'+fmt(o.net)+'</b> د.ع</div>'
+  +'<div class="r"><select id="epm'+p.id+'" style="flex:1;min-width:140px">'+pm.map(function(x){return opt(x.n,x.n,false)}).join("")+'</select><input id="epr'+p.id+'" placeholder="رقم مرجع الدفع" style="flex:1;min-width:140px"><button class="p" onclick="escPay('+p.id+')">تأكيد دفع المبلغ للبائع</button></div></div>'});
+ h+='<div class="c"><b>عقارات قيد البيع</b><div class="m">بعد اكتمال بيع كل الأمتار وإتمام نقل الملكية باسم الشركة، أدخل رقم السند وأتمّ البيع.</div></div>';
+ if(!open.length)h+='<div class="c m">لا توجد عقارات فيها أمانات.</div>';
+ open.forEach(function(p,i){var g=agg[p.id]||{cq:0,ca:0,pq:0,pa:0,users:{}},fe=feeOf(p),def=g.ca||Math.round(p.sold*p.price/p.shares),ready=p.sold>=p.shares;
+  h+='<div class="c"><div class="r"><b>'+esc(p.name)+'</b><span class="bdg pe">'+esc(STN[p.status]||p.status)+'</span></div><div class="r m"><span>المباع (حسب الإدارة) '+p.sold+'/'+p.shares+' م²</span><span>مؤكد من المستخدمين '+g.cq+' م² ('+fmt(g.ca)+')</span><span>بانتظار موافقتك '+g.pq+' م² ('+fmt(g.pa)+')</span></div>';
+  if(!ready)h+='<div class="m" style="color:#b45309">لا يمكن الإتمام قبل بيع كل الأمتار (حدّث «الأمتار المباعة» من تبويب العقارات).</div>';
+  else h+='<div class="r" style="margin-top:6px"><input id="ecg'+p.id+'" type="number" value="'+def+'" placeholder="إجمالي المبلغ المحتجز" style="flex:1;min-width:150px"><input id="ecr'+p.id+'" dir="ltr" placeholder="رقم سند التسجيل باسم الشركة" style="flex:1;min-width:150px"><button class="p" onclick="escDone('+p.id+')">إتمام البيع</button></div><div class="m">العمولة '+(fe.sale*100).toFixed(2)+'% · رسوم النقل '+(fe.tf*100).toFixed(2)+'% تُخصم من مبلغ البائع.</div>';
+  h+='</div>'});
+ h+='<div class="c"><b>مدفوعات سابقة للبائعين</b></div>';
+ if(!paid.length)h+='<div class="c m">لا توجد مدفوعات.</div>';
+ paid.forEach(function(p){var o=p.payout;h+='<div class="c"><div class="r"><b>'+esc(p.name)+'</b><span class="bdg ok">تم الدفع</span></div><div class="r m"><span>'+fmt(o.net)+' · '+esc(o.method)+'</span><span>'+esc(o.date)+'</span></div><div class="m">المرجع: '+esc(o.ref)+'</div></div>'});
+ return h}
+async function escDone(id){if(busy)return;var p=sprop(id);if(!p)return;if(p.status==="done"){alert("العقار مكتمل مسبقاً.");return}
+ var rn=vv("ecr"+id),gross=Math.round(+vv("ecg"+id));
+ if(!rn){alert("أدخل رقم سند التسجيل.");return}if(!(gross>0)){alert("المبلغ الإجمالي غير صحيح.");return}if(p.sold<p.shares){alert("لا يمكن الإتمام قبل بيع كل الأمتار.");return}
+ var fe=feeOf(p),comm=Math.round(gross*fe.sale),tf=Math.round(gross*fe.tf),net=gross-comm-tf;
+ if(!confirm("إتمام بيع «"+p.name+"»؟\nالمبلغ "+fmt(gross)+" − عمولة "+fmt(comm)+" − نقل "+fmt(tf)+"\nالصافي للبائع: "+fmt(net)))return;
+ if(!(await fresh())){logout();return}busy=true;
+ var d=JSON.parse(JSON.stringify(p));d.status="done";d.co=true;d.regNo=rn;d.regDate=tdy();d.escrow=0;d.collected=false;if(d.rent&&d.hist)d.hist[5]=0;d.payout={gross:gross,comm:comm,tf:tf,net:net,status:"pending",date:"",method:"",ref:""};
+ var r=await sb("/rest/v1/shared_props?on_conflict=id",{method:"POST",prefer:"resolution=merge-duplicates,return=minimal",body:[{id:id,data:d,updated_at:new Date().toISOString()}]});
+ if(!r.ok){busy=false;alert("تعذّر الحفظ ("+r.status+").");return}
+ var l=await sb("/rest/v1/admin_ledger",{method:"POST",prefer:"return=minimal",body:[{type:"sale",prop:id,amount:comm,date:tdy(),note:"عمولة بيع "+p.name},{type:"transfer",prop:id,amount:tf,date:tdy(),note:"رسوم نقل "+p.name}]});
+ var ag=escAgg(),g=ag[id],rows=[];if(g)Object.keys(g.users).forEach(function(u){rows.push({user_id:u,kind:"payout",ref:id,data:{phase:"buyer",name:p.name,prop:id}})});
+ if(p.reqUser)rows.push({user_id:p.reqUser,kind:"payout",ref:p.reqId||0,data:{phase:"due",name:p.name,net:net,prop:id}});
+ if(rows.length)await sb("/rest/v1/admin_decisions",{method:"POST",prefer:"return=minimal",body:rows});
+ busy=false;if(!l.ok)alert("تم إتمام البيع لكن تعذّر تسجيل العمولات في الأرباح، سجّلها يدوياً: بيع "+fmt(comm)+" · نقل "+fmt(tf));
+ await loadData();draw()}
+async function escPay(id){if(busy)return;var p=sprop(id);if(!p||!p.payout||p.payout.status!=="pending")return;
+ var m=vv("epm"+id),rf=vv("epr"+id);if(!m){alert("اختر وسيلة الدفع.");return}if(!rf){alert("أدخل رقم مرجع الدفع.");return}
+ if(!confirm("تأكيد أنك دفعت "+fmt(p.payout.net)+" د.ع للبائع فعلاً؟"))return;
+ if(!(await fresh())){logout();return}busy=true;
+ var d=JSON.parse(JSON.stringify(p));d.payout.status="paid";d.payout.date=tdy();d.payout.method=m;d.payout.ref=rf;
+ var r=await sb("/rest/v1/shared_props?on_conflict=id",{method:"POST",prefer:"resolution=merge-duplicates,return=minimal",body:[{id:id,data:d,updated_at:new Date().toISOString()}]});
+ if(!r.ok){busy=false;alert("تعذّر الحفظ ("+r.status+").");return}
+ if(p.reqUser)await sb("/rest/v1/admin_decisions",{method:"POST",prefer:"return=minimal",body:[{user_id:p.reqUser,kind:"payout",ref:p.reqId||0,data:{phase:"paid",name:p.name,net:p.payout.net,method:m,ref:rf,prop:id}}]});
+ busy=false;await loadData();draw()}
 var EXL=[],exF="pending";
 function sprop(id){for(var i=0;i<sprops.length;i++)if(sprops[i].id===id)return sprops[i];return null}
 function collectEx(){var out=[];states.forEach(function(s){var a=s.data&&s.data.a;if(!a)return;(a.exits||[]).forEach(function(x){var dc=lastDec(s.user_id,"exit",x.id),st=x.status;if(dc&&dc.data)st=dc.data.act==="approve"?"approved":dc.data.act==="reject"?"rejected":st;out.push({uid:s.user_id,x:x,st:st,dc:dc})})});return out}

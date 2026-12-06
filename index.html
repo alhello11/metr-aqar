@@ -833,6 +833,10 @@ function applyDec(rows){let ch=false;(rows||[]).slice().sort((a,b)=>a.id-b.id).f
   else if(d.act==="reject"){x.status="rejected";x.reason=d.reason||"";const t=txs.find(z=>z.id===x.tid);if(t)t.status="refunded";
    if(x.fee>0){refundBal+=x.fee;txs.push({id:nextT++,type:"refund",prop:x.prop,qty:x.qty,price:Math.round(x.fee/Math.max(1,x.qty)),fee:0,method:"رصيد الحساب",date:today(),status:"done",why:"لرفض طلب إخراج أمتارك (رسوم الإخراج)"})}
    notify("رُفض طلب إخراج أمتارك من «"+p.name+"». السبب: "+x.reason+(x.fee>0?". أُعيدت رسوم الإخراج "+fmt(x.fee)+" إلى رصيد حسابك.":""),x.prop)}}
+ else if(r.kind==="payout"){const nm=d.name||"";
+  if(d.phase==="buyer")notify("تم نقل «"+nm+"» باسم الشركة وأصبحت طلباتك عليه منجزة.",r.ref);
+  else if(d.phase==="due")notify("اكتمل نقل ملكية «"+nm+"» باسم الشركة. صافي المبلغ المستحق لك "+fmt(d.net)+" وسيُدفع لك قريباً.",d.prop||0);
+  else notify("تم دفع "+fmt(d.net)+" لك عن بيع «"+nm+"» ("+(d.method||"")+"، المرجع "+(d.ref||"")+").",d.prop||0)}
  else if(r.kind==="withdraw"){const w=withdraws.find(x=>x.id===r.ref);if(!w||w.status!=="pending")return;
   if(d.act==="done"){w.status="done";w.ref=d.ref||"";if(w.fee>0)ledger.push({id:nextLg++,type:"wfee",prop:0,amount:w.fee,date:today()});notify("حوّلت الإدارة طلب سحبك: "+fmt(w.amt-(w.fee||0))+" د.ع (بعد عمولة "+fmt(w.fee||0)+") عبر "+w.method+".",0)}
   else if(d.act==="reject"){w.status="rejected";w.reason=d.reason||"";refundBal+=w.amt;notify("رُفض طلب سحب "+fmt(w.amt)+" د.ع وأُعيد المبلغ إلى رصيدك."+(d.reason?" السبب: "+d.reason:""),0)}}
