@@ -136,7 +136,7 @@ function setRole(a){admin=false;a=false;if((!a&&(view==="admin"||view==="rev"||v
 function go(v,id){view=v;cur=id||null;render();window.scrollTo(0,0)}
 function itemView(p){
  const left=p.shares-p.sold;let h=card(p)+(p.partial?`<div class="c"><span class="bdg pe">بيع جزئي</span><div class="m" style="margin-top:6px">يبيع المالك ${p.shares} م² فقط من أصل ${p.totalSize} م²، ويحتفظ بالباقي (${p.retained} م²). الأمتار المعروضة هنا هي الجزء المباع فقط.</div></div>`:"")+galleryBox(p)+valBox(p)+mapBox(p)+rentBox(p);
- if(p.status==="open")h+=`<div class="c"><label>عدد الأمتار (المتبقي ${left})</label><input id="q" type="number" min="1" max="${left}" value="1" oninput="tot(${p.price/p.shares})"><div id="t" class="m">${buyTxt(1,p.price/p.shares)}</div><label>وسيلة الدفع</label><select id="pm">${payOpts()}</select><div class="m" style="margin:6px 0 10px">بعد الشراء يكون طلبك «قيد الطلب» لحين إتمام نقل العقار باسم الشركة. يُحوَّل مبلغك إلى الشركة وتحتفظ به أمانةً، وبعد إتمام النقل تدفعه للبائع.</div><button class="b p" onclick="buy(${p.id})">تأكيد الشراء (تجريبي)</button></div>`;
+ if(p.status==="open")h+=`<div class="c"><label>عدد الأمتار (المتبقي ${left})${minBuy(p)>1?` · أقل مساحة للشراء ${minBuy(p)} م²`:""}</label><input id="q" type="number" min="1" max="${left}" value="${Math.min(minBuy(p),left)}" oninput="tot(${p.price/p.shares})"><div id="t" class="m">${buyTxt(Math.min(minBuy(p),left),p.price/p.shares)}</div><label>وسيلة الدفع</label><select id="pm">${payOpts()}</select><div class="m" style="margin:6px 0 10px">بعد الشراء يكون طلبك «قيد الطلب» لحين إتمام نقل العقار باسم الشركة. يُحوَّل مبلغك إلى الشركة وتحتفظ به أمانةً، وبعد إتمام النقل تدفعه للبائع.</div><button class="b p" onclick="buy(${p.id})">تأكيد الشراء (تجريبي)</button></div>`;
  else if(p.status==="full")h+=`<div class="c"><b>اكتمل بيع كل الأمتار.</b><div class="m">طلبات الشراء ما زالت «قيد الطلب» لحين إتمام نقل العقار باسم الشركة. بعد إعلان الإدارة تتحول إلى «منجز».</div>${userSteps(p)}</div>`;
  else if(p.status==="cancelled")h+=`<div class="c"><b>أُلغي البيع لنكول البائع.</b><div class="m">أُعيدت مبالغ المشترين مع الدلالية إلى عوائدهم.</div></div>`;
  else h+=`<div class="c"><div class="seal big">✓ عقار مسجّل باسم الشركة</div>${p.exited?`<div class="m">منه ${p.exited} م² أُخرجت بسند مستقل خارج ملكية الشركة.</div>`:""}<div class="m" style="margin:6px 0">رقم سند التسجيل: <b dir="ltr">${esc(p.regNo||"—")}</b> · تاريخ التسجيل: ${p.regDate?new Date(p.regDate).toLocaleDateString("ar-IQ"):"—"}</div>${p.deed?`<div style="margin-bottom:8px"><button class="b" onclick="togDeed(${p.id})">${deedOpen===p.id?"إخفاء صورة السند":"عرض صورة السند"}</button>${deedOpen===p.id?`<img class="deed" src="${p.deed}" alt="صورة سند التسجيل">`:""}</div>`:""}<b>تم نقل العقار باسم الشركة.</b><div class="m">كل الطلبات على هذا العقار «منجز»، ويُسجَّل لكل مشترٍ عدد أمتاره.</div></div>`+marketBox(p);
@@ -229,6 +229,7 @@ function saveVal(id){const p=P(id),v=+document.getElementById("val"+id).value;if
 const today=()=>new Date().toISOString().slice(0,10);
 const unread=()=>notes.filter(n=>!n.read).length;
 const ownedAny=id=>orders.filter(o=>o.prop===id&&o.status!=="exited").reduce((s,o)=>s+o.qty,0);
+const MBCAP=0.2,minBuy=p=>Math.max(1,Math.min(Math.floor(p.minBuy)||1,p.shares)),buyMinErr=(p,q,left)=>q<minBuy(p)&&q!==left?"أقل مساحة للشراء في العملية الواحدة "+minBuy(p)+" م²، إلا إذا اشتريت كل المتبقي.":"";
 const FROM_BAL="رصيد الحساب",avail=()=>wallet+refundBal+salesBal,NOBAL="رصيد حسابك غير كافٍ.";
 function spend(m,amt){if(m!==FROM_BAL)return true;if(avail()<amt)return false;let r=amt;const a=Math.min(refundBal,r);refundBal-=a;r-=a;const b=Math.min(salesBal,r);salesBal-=b;r-=b;wallet-=r;return true}
 const payOpts=(noBal)=>PM.filter(x=>x.on&&!(noBal&&x.n===FROM_BAL)).map(x=>x.n===FROM_BAL?`<option value="${FROM_BAL}">${FROM_BAL} (المتاح ${fmt(avail())})</option>`:`<option>${esc(x.n)}</option>`).join("");
@@ -355,6 +356,7 @@ function editOrder(id){const o=orders.find(x=>x.id===id),m=document.getElementBy
  const p=P(o.prop),t=txOf(o),q1=Math.floor(+document.getElementById("eq"+id).value),q0=o.qty,pb=o.buy;
  if(!(q1>=1)||q1>q0+(p.shares-p.sold)){m.textContent="أدخل عدداً صحيحاً ضمن المتاح.";return}
  if(q1===q0){m.textContent="لم يتغير العدد.";return}
+ {const e=buyMinErr(p,q1,q0+(p.shares-p.sold));if(e){m.textContent=e;return}}
  if(q1>q0){const add=q1-q0,cp=Math.round(p.price/p.shares),af=Math.round(add*cp*BUY_FEE);
   if(t.method===FROM_BAL&&!spend(t.method,add*cp+af)){m.textContent="رصيد حسابك غير كافٍ لزيادة الطلب.";return}
   p.sold+=add;p.escrow=(p.escrow||0)+add*cp;t.fee+=af;ledger.push({id:nextLg++,type:"broker",prop:o.prop,amount:af,date:today()});
@@ -507,6 +509,7 @@ function reqView(){
  <div id="rpd" style="display:none"><label>عدد الأمتار المعروضة للبيع *</label><input id="rpq" type="number" min="1" oninput="feePreview()"><div id="rpn" class="m" style="margin:-6px 0 8px"></div></div>
  <label>عرض الشارع (متر)</label><input id="rst" type="number" min="0" step="0.5">
  <label>السعر المطلوب لكامل العقار (د.ع) *</label><input id="rpr" type="number" min="1" oninput="feePreview()"><div id="rfee" class="m" style="background:var(--bg);border:1px dashed var(--bd);border-radius:10px;padding:8px 10px;margin-bottom:10px">${feeHtml(0)}</div>
+ <label>أقل مساحة للشراء في العملية الواحدة (م²)، اتركها 1 لعدم وضع حد</label><input id="rmb" type="number" min="1" value="1"><div class="m" style="margin:-6px 0 8px">لا تزيد على 20% من الأمتار المعروضة، ويستطيع المشتري شراء كل المتبقي حتى لو كان أقل منها.</div>
  <label>الإيجار الشهري (د.ع)، اتركه فارغاً إذا غير مؤجر</label><input id="rr" type="number" min="0">
  <label>صور العقار * (حتى 6)</label><input type="file" accept="image/*" multiple onchange="reqPhotoAdd(this)"><div id="rprev" class="pv">${pvHtml(reqPhotos,-2)}</div>
  <label>صورة سند الملكية *</label><input type="file" accept="image/*" onchange="reqDeedAdd(this)"><div id="rdp">${reqDeed?`<img class="th" src="${reqDeed}" alt="">`:""}</div>
@@ -521,10 +524,12 @@ function submitReq(){if(!needActive())return;const g=i=>document.getElementById(
  if(!g("rn")||!g("ro")||!g("rph")||!g("rar")||!g("rpl")||!(size>=1)||!(price>0)){er("أكمل الحقول المطلوبة (*) بقيم صحيحة.");return}
  if(part&&size<2*MINPART){er("البيع الجزئي يتطلب عقاراً مساحته "+(2*MINPART)+" م² فأكثر ليبقى كل جزء "+MINPART+" م² فأكثر (حسب شروط دائرة التسجيل العقاري).");return}
  if(part&&!(offered>=MINPART&&size-offered>=MINPART)){er("اكتب عدد الأمتار المعروضة بين "+MINPART+" و"+(size-MINPART)+" م²، فكل جزء (المباع والمتبقي) لازم يكون "+MINPART+" م² فأكثر.");return}
+ const mb=Math.max(1,Math.floor(+document.getElementById("rmb").value)||1),eff=part?offered:size;
+ if(mb>Math.max(1,Math.floor(eff*MBCAP))){er("أقل مساحة للشراء لا تزيد على "+Math.max(1,Math.floor(eff*MBCAP))+" م² (20% من الأمتار المعروضة).");return}
  if(!reqPhotos.length){er("أضف صورة واحدة على الأقل للعقار.");return}
  if(!reqDeed){er("ارفع صورة سند الملكية.");return}
  if(!document.getElementById("rack").checked){er("وافق على عمولات الشركة قبل الإرسال.");return}
- requests.push({id:nextR++,mine:true,owner:g("ro"),phone:g("rph"),name:g("rn"),city:g("rc"),area:g("rar"),plot:g("rpl"),street:+g("rst")||0,type:["r","a","c","l"].includes(g("rt"))?g("rt"):"r",partial:part,offered:part?offered:size,size:size,price:price,rent:rent,photos:reqPhotos,deed:reqDeed,x:reqPos.x,y:reqPos.y,status:"pending",reason:"",date:today(),fees:{sale:SALE_FEE,tf:TFEE}});
+ requests.push({id:nextR++,mine:true,owner:g("ro"),phone:g("rph"),name:g("rn"),city:g("rc"),area:g("rar"),plot:g("rpl"),street:+g("rst")||0,type:["r","a","c","l"].includes(g("rt"))?g("rt"):"r",partial:part,offered:part?offered:size,size:size,price:price,minBuy:mb,rent:rent,photos:reqPhotos,deed:reqDeed,x:reqPos.x,y:reqPos.y,status:"pending",reason:"",date:today(),fees:{sale:SALE_FEE,tf:TFEE}});
  reqPhotos=[];reqDeed="";reqPos={x:50,y:50};toast("تم إرسال طلبك للإدارة للمراجعة");render()}
 function togReqDeed(id){reqDeedOpen=reqDeedOpen===id?0:id;render()}
 function reqAdminView(){
@@ -546,7 +551,7 @@ function reqAdminView(){
   return h+"</div>"}).join("")}
 function approveReq(id){const r=requests.find(x=>x.id===id);if(!r||r.status!=="pending")return;
  const off=r.partial?r.offered:r.size,val=Math.round(r.price*off/r.size),rp=Math.round((r.rent||0)*off/r.size);
-    const np={id:nextP++,name:r.name,city:r.city,area:r.area,plot:r.plot,x:r.x,y:r.y,price:val,shares:off,sold:0,rent:rp,hist:[0,0,0,0,0,rp],status:"open",photos:r.photos.slice(),vhist:[null,null,null,null,null,val],partial:!!r.partial,totalSize:r.size,retained:r.size-off,collected:false,street:r.street,type:r.type,regNo:"",regDate:"",deed:"",escrow:0,payout:null,reqId:r.id};
+    const np={id:nextP++,name:r.name,city:r.city,area:r.area,plot:r.plot,x:r.x,y:r.y,price:val,shares:off,sold:0,rent:rp,hist:[0,0,0,0,0,rp],status:"open",photos:r.photos.slice(),vhist:[null,null,null,null,null,val],partial:!!r.partial,totalSize:r.size,retained:r.size-off,collected:false,street:r.street,type:r.type,regNo:"",regDate:"",deed:"",escrow:0,payout:null,reqId:r.id,minBuy:r.minBuy||1};
  props.push(np);r.status="approved";r.propId=np.id;
  if(r.mine)notify(`تمت الموافقة على عقارك «${r.name}» ونُشر في قائمة العقارات.`,np.id);
  toast("تمت الموافقة ونُشر العقار");render()}
@@ -719,12 +724,14 @@ function doConfirm(){const f=pendOk;closeConfirm();if(f)f()}
 const BUY_NOTE="دلالية الشراء رسوم خدمة غير قابلة للاسترداد. إذا ألغيت الطلب يعود ثمن الأمتار فقط إلى عوائدك.";
 function buy(id){if(!needActive())return;const p=P(id),q=Math.floor(+document.getElementById("q").value),m=document.getElementById("pm").value;
  if(!q||q<1||q>p.shares-p.sold){document.getElementById("t").textContent="أدخل عدداً صحيحاً ضمن المتبقي.";return}
+ {const e=buyMinErr(p,q,p.shares-p.sold);if(e){document.getElementById("t").textContent=e;return}}
  if(!m){toast("اختر وسيلة دفع");return}
  const pr=Math.round(p.price/p.shares),bf=Math.round(q*pr*BUY_FEE);
  if(m===FROM_BAL&&q*pr+bf>avail()){toast(NOBAL);return}
  askConfirm("تأكيد طلب الشراء",[["العقار",esc(p.name)],["عدد الأمتار",q+" م²"],["سعر المتر",fmt(pr)],["ثمن الأمتار",fmt(q*pr)],["دلالية الشراء ("+(BUY_FEE*100).toFixed(1)+"%)",fmt(bf)],["الإجمالي المدفوع",fmt(q*pr+bf)],["وسيلة الدفع",esc(m)]],BUY_NOTE+" "+(p.co?"يمكنك إلغاء الطلب خلال 12 ساعة من وقت الشراء.":"هذا العقار غير مسجّل باسم الشركة، فلا يمكن إلغاء الطلب بعد تأكيده (يمكنك تعديل عدد الأمتار فقط)." )+" يبقى الطلب قيد الإنجاز حتى إتمام نقل العقار باسم الشركة.",()=>buy0(id))}
 function buy0(id){const p=P(id),q=Math.floor(+document.getElementById("q").value),m=document.getElementById("pm").value;
  if(!q||q<1||q>p.shares-p.sold){document.getElementById("t").textContent="أدخل عدداً صحيحاً ضمن المتبقي.";return}
+ {const e=buyMinErr(p,q,p.shares-p.sold);if(e){document.getElementById("t").textContent=e;return}}
  if(!m){toast("اختر وسيلة دفع");return}
  const pr=Math.round(p.price/p.shares),bf=Math.round(q*pr*BUY_FEE);
  if(!spend(m,q*pr+bf)){toast(NOBAL);return}
