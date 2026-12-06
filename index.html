@@ -416,7 +416,7 @@ function approveExit(id){const x=exits.find(e=>e.id===id);if(!x||x.status!=="pen
  toast("تمت الموافقة وتسجيل السند");render()}
 function rejectExit(id){const x=exits.find(e=>e.id===id);if(!x||x.status!=="pending")return;const p=P(x.prop),r=document.getElementById("rx"+id).value.trim();
  if(!r){toast("اكتب سبب الرفض");return}
- x.status="rejected";x.reason=r;{const t=txs.find(z=>z.id===x.tid);if(t)t.status="refunded"}if(x.fee>0){refundBal+=x.fee;txs.push({id:nextT++,type:"refund",prop:x.prop,qty:x.qty,price:Math.round(x.fee/x.qty),fee:0,method:"العوائد",date:today(),status:"done",why:"لرفض طلب إخراج أمتارك (رسوم الإخراج)"})}notify(`رُفض طلب إخراج أمتارك من «${p.name}». السبب: ${r}${x.fee>0?". أُعيدت رسوم الإخراج "+fmt(x.fee)+" إلى عوائدك.":""}`,x.prop);toast("تم رفض الطلب");render()}
+ x.status="rejected";x.reason=r;{const t=txs.find(z=>z.id===x.tid);if(t)t.status="refunded"}if(x.fee>0){refundBal+=x.fee;txs.push({id:nextT++,type:"refund",prop:x.prop,qty:x.qty,price:Math.round(x.fee/x.qty),fee:0,method:"رصيد الحساب",date:today(),status:"done",why:"لرفض طلب إخراج أمتارك (رسوم الإخراج)"})}notify(`رُفض طلب إخراج أمتارك من «${p.name}». السبب: ${r}${x.fee>0?". أُعيدت رسوم الإخراج "+fmt(x.fee)+" إلى رصيد حسابك.":""}`,x.prop);toast("تم رفض الطلب");render()}
 let nextTh=2,curTh=0;
 const threads=[{id:1,prop:4,lid:1,who:"مستخدم ٣",msgs:[{from:"them",text:"السلام عليكم، شفت أنك تملك أمتاراً في نفس العقار. هل تهمك أمتاري المعروضة؟",offer:null,status:null,at:Date.now()-2*36e5,read:false}]}];
 const unreadMsgs=()=>threads.reduce((n,t)=>n+t.msgs.filter(m=>m.from==="them"&&!m.read).length,0);
@@ -827,6 +827,12 @@ function applyDec(rows){let ch=false;(rows||[]).slice().sort((a,b)=>a.id-b.id).f
    refundBal+=amt+fee;if(t)t.status="refunded";if(fee>0)ledger.push({id:nextLg++,type:"refund",prop:o.prop,amount:-fee,date:today()});
    txs.push({id:nextT++,type:"refund",prop:o.prop,qty:o.qty,price:o.buy,fee:0,kept:0,method:"رصيد الحساب",date:today(),status:"done",why:"رفضت الإدارة طلبك"+(d.reason?": "+d.reason:"")});
    orders.splice(orders.indexOf(o),1);notify("رفضت الإدارة طلبك في «"+p.name+"» وأُعيد "+fmt(amt+fee)+" كاملاً إلى رصيد حسابك."+(d.reason?" السبب: "+d.reason:""),o.prop)}}
+ else if(r.kind==="exit"){const x=exits.find(e=>e.id===r.ref);if(!x||x.status!=="pending")return;const p=props.find(z=>z.id===x.prop);if(!p)return;
+  if(d.act==="approve"){const own=ownedDone(x.prop);orders.forEach(o=>{if(o.prop===x.prop&&o.status==="done")o.status="exited"});p.exited=(p.exited||0)+own;x.qty=own||x.qty;x.status="approved";const t=txs.find(z=>z.id===x.tid);if(t)t.status="done";if(x.fee>0)ledger.push({id:nextLg++,type:"exit",prop:x.prop,amount:x.fee,date:today()});x.deedNo=d.deedNo||"";x.doneDate=today();
+   notify("وافقت الإدارة على إخراج "+x.qty+" م² من «"+p.name+"» من ملكية الشركة. رقم سندك الجديد "+x.deedNo+".",x.prop)}
+  else if(d.act==="reject"){x.status="rejected";x.reason=d.reason||"";const t=txs.find(z=>z.id===x.tid);if(t)t.status="refunded";
+   if(x.fee>0){refundBal+=x.fee;txs.push({id:nextT++,type:"refund",prop:x.prop,qty:x.qty,price:Math.round(x.fee/Math.max(1,x.qty)),fee:0,method:"رصيد الحساب",date:today(),status:"done",why:"لرفض طلب إخراج أمتارك (رسوم الإخراج)"})}
+   notify("رُفض طلب إخراج أمتارك من «"+p.name+"». السبب: "+x.reason+(x.fee>0?". أُعيدت رسوم الإخراج "+fmt(x.fee)+" إلى رصيد حسابك.":""),x.prop)}}
  else if(r.kind==="withdraw"){const w=withdraws.find(x=>x.id===r.ref);if(!w||w.status!=="pending")return;
   if(d.act==="done"){w.status="done";w.ref=d.ref||"";notify("حوّلت الإدارة طلب سحبك: "+fmt(w.amt)+" د.ع عبر "+w.method+".",0)}
   else if(d.act==="reject"){w.status="rejected";w.reason=d.reason||"";refundBal+=w.amt;notify("رُفض طلب سحب "+fmt(w.amt)+" د.ع وأُعيد المبلغ إلى رصيدك."+(d.reason?" السبب: "+d.reason:""),0)}}
